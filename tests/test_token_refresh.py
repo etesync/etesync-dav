@@ -4,66 +4,47 @@ from unittest import TestCase, mock
 from etebase import etebase_python
 
 from etesync_dav.local_cache import Etebase
-from etesync_dav.radicale.etesync_cache import EteSyncCache
+from etesync_dav.manage import Manager
 from etesync_dav.radicale.storage import SyncThread
 
 
 class TokenRefreshTest(TestCase):
-    def test_refreshes_and_persists_etebase_session(self):
-        cache = EteSyncCache("unused-creds", "unused-db")
-        cache.creds = mock.Mock()
-        cache.creds.get_server_url.return_value = "https://example.com/"
+    def test_reauth_saves_session_after_explicit_login(self):
+        manager = Manager.__new__(Manager)
+        manager.creds = mock.Mock()
+        manager.creds.get_server_url.return_value = "https://example.test"
+        manager.creds.get_etebase.return_value = "previous"
+        with mock.patch("etesync_dav.manage.Etebase.Client") as client, mock.patch(
+            "etesync_dav.manage.Etebase.Account.login"
+        ) as login:
+            login.return_value.save.return_value = "replacement"
+            manager.refresh_token("alice", "password")
 
-        etesync = Etebase.__new__(Etebase)
-        etesync.etebase = mock.Mock()
-        etesync.stored_session = "old-stored-session"
-        etesync.etebase.save.return_value = "new-stored-session"
-        cache.etesync_for_user = mock.Mock(return_value=(etesync, False))
+        login.assert_called_once_with(client.return_value, "alice", "password")
+        manager.creds.set_etebase.assert_called_once_with("alice", "replacement", "https://example.test")
+        manager.creds.save.assert_called_once_with()
 
-        self.assertTrue(cache.refresh_etebase_token("alice"))
+    def test_failed_login_leaves_session_untouched(self):
+        manager = Manager.__new__(Manager)
+        manager.creds = mock.Mock()
+        with mock.patch("etesync_dav.manage.Etebase.Client"), mock.patch(
+            "etesync_dav.manage.Etebase.Account.login", side_effect=ValueError("login failed")
+        ), self.assertRaises(ValueError):
+            manager.refresh_token("alice", "password")
+        manager.creds.set_etebase.assert_not_called()
+        manager.creds.save.assert_not_called()
 
-        etesync.etebase.fetch_token.assert_called_once_with()
-        etesync.etebase.save.assert_called_once_with(None)
-        cache.creds.set_etebase.assert_called_once_with("alice", "new-stored-session", "https://example.com/")
-        cache.creds.save.assert_called_once_with()
-        self.assertEqual(etesync.stored_session, "new-stored-session")
-
-    def test_does_not_refresh_legacy_session(self):
-        cache = EteSyncCache("unused-creds", "unused-db")
-        cache.etesync_for_user = mock.Mock(return_value=(object(), False))
-
-        self.assertFalse(cache.refresh_etebase_token("alice"))
-
-    @mock.patch("etesync_dav.radicale.storage.refresh_etebase_token", return_value=True)
     @mock.patch("etesync_dav.radicale.storage.etesync_for_user")
-    def test_sync_retries_after_refreshing_invalid_token(self, etesync_for_user_mock, refresh_mock):
-        etesync = mock.Mock()
-        etesync.sync.side_effect = [etebase_python.Error("Invalid token."), None]
+    def test_rejected_session_requires_sign_in(self, for_user):
+        account = mock.Mock(spec=Etebase)
+        account.sync.side_effect = etebase_python.Error("Invalid token.")
 
         @contextmanager
-        def context():
-            yield etesync, False
+        def session():
+            yield account, False
 
-        etesync_for_user_mock.return_value = context()
-
-        SyncThread("alice").sync_once()
-
-        refresh_mock.assert_called_once_with("alice")
-        self.assertEqual(etesync.sync.call_count, 2)
-
-    @mock.patch("etesync_dav.radicale.storage.refresh_etebase_token")
-    @mock.patch("etesync_dav.radicale.storage.etesync_for_user")
-    def test_sync_does_not_refresh_other_etebase_errors(self, etesync_for_user_mock, refresh_mock):
-        etesync = mock.Mock()
-        etesync.sync.side_effect = etebase_python.Error("Invalid stoken.")
-
-        @contextmanager
-        def context():
-            yield etesync, False
-
-        etesync_for_user_mock.return_value = context()
-
-        with self.assertRaisesRegex(etebase_python.Error, "Invalid stoken"):
+        for_user.return_value = session()
+        with self.assertLogs("etesync-dav", "WARNING") as logs, self.assertRaises(etebase_python.Error):
             SyncThread("alice").sync_once()
-
-        refresh_mock.assert_not_called()
+        self.assertIn("manage reauth", logs.output[0])
+        account.sync.assert_called_once_with()

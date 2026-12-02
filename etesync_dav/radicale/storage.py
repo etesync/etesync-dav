@@ -32,7 +32,7 @@ from radicale.storage import (
 )
 
 from ..local_cache import COL_TYPES, Etebase
-from .etesync_cache import etesync_for_user, refresh_etebase_token
+from .etesync_cache import etesync_for_user
 from .href_mapper import HrefMapper
 from .storage_etebase_collection import Collection as EtebaseCollection
 
@@ -83,9 +83,9 @@ class SyncThread(threading.Thread):
             try:
                 etesync.sync()
             except etebase_python.Error as e:
-                if str(e) != "Invalid token." or not refresh_etebase_token(self.user):
-                    raise
-                etesync.sync()
+                if isinstance(etesync, Etebase) and str(e) == "Invalid token.":
+                    logger.warning("Session rejected. Sign in again with etesync-dav manage reauth USERNAME.")
+                raise
 
     def run(self):
         while True:

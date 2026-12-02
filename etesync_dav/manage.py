@@ -99,9 +99,13 @@ class Manager:
         server_url = self.creds.get_server_url(username)
         stored_session = self.creds.get_etebase(username)
         if stored_session is not None:
-            etebase = local_cache.Etebase(username, stored_session, server_url).etebase
-            etebase.fetch_token()
-            self.creds.set_etebase(username, etebase.save(None), server_url)
+            client = Etebase.Client("etesync-dav", server_url)
+            etebase = Etebase.Account.login(client, username, login_password)
+            replacement = etebase.save(None)
+            self.creds.load()
+            if self.creds.get_etebase(username) != stored_session or self.creds.get_server_url(username) != server_url:
+                raise RuntimeError("The configured account changed during sign-in. Retry the operation.")
+            self.creds.set_etebase(username, replacement, server_url)
         else:
             _, cipher_key = self.creds.get(username)
             if cipher_key is None:
