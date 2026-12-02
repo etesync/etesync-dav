@@ -221,6 +221,10 @@ You need to first add an EteSync user using `./etesync-dav manage`, for example:
 
 `./etesync-dav manage add USERNAME`
 
+If sync reports that the server rejected the account session, run
+`etesync-dav manage reauth USERNAME` and enter your account password.
+The next sync uses the new session and your DAV apps keep their existing password.
+
 *Substitute `USERNAME` with the username you use with your
 EteSync account or self-hosted server.*
 
