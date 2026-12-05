@@ -1,7 +1,7 @@
 name: Build
 
 on:
-  create:
+  push:
     tags:
       - v*
 
@@ -10,6 +10,7 @@ jobs:
     name: Build on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-22.04-arm]
 
@@ -25,7 +26,7 @@ jobs:
         shell: bash
         run: |
           cd pyinstaller
-          uv run --no-sync ./bundle.sh
+          uv run --no-sync sh ./bundle.sh
 
       - uses: actions/upload-artifact@v7
         with:
