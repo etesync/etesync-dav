@@ -1,6 +1,0 @@
-#!/usr/bin/env python
-# Thin wrapper kept as the PyInstaller entry point. The installed `etesync-dav`
-# command is generated from `[project.scripts]` in pyproject.toml.
-from etesync_dav.cli import main
-
-main()

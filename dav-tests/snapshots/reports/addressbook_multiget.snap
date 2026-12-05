@@ -1,0 +1,22 @@
+REPORT /<user>/<col:My Contacts>/
+status: 207
+content-type: text/xml;charset=utf-8
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}getetag: <etag>
+        {urn:ietf:params:xml:ns:carddav}address-data: 
+          BEGIN:VCARD
+            FN:Contact
+            N:Contact;;;;
+            NICKNAME:test
+            UID:contact1
+            VERSION:3.0
+          END:VCARD
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}href: /<user>/<col:My Contacts>/a.vcf
+  {DAV:}response
+    {DAV:}href: /<user>/<col:My Contacts>/missing.vcf
+    {DAV:}status: HTTP/1.1 404 Not Found

@@ -15,59 +15,83 @@ concurrency:
 permissions:
   contents: read
 
-defaults:
-  run:
-    shell: bash
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   lint:
-    name: Lint and type check
+    name: rustfmt and clippy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
 
-      - name: Check the lockfile is up to date
-        run: uv lock --check
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            dav-tests
 
-      - name: Install dependencies
-        run: uv sync --locked
+      - name: rustfmt
+        run: cargo fmt --all --check
 
-      - name: Ruff (lint)
-        run: uv run ruff check --output-format=github .
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Ruff (format)
-        run: uv run ruff format --check .
+      # The DAV suite is a separate workspace (it runs in dav-tests.yml).
+      - name: rustfmt (dav-tests)
+        working-directory: dav-tests
+        run: cargo fmt --check
 
-      - name: ty
-        run: uv run ty check
+      - name: clippy (dav-tests)
+        working-directory: dav-tests
+        run: cargo clippy --all-targets --locked -- -D warnings
 
   test:
-    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    name: Unit tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.10', '3.11', '3.12', '3.13']
-        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-22.04-arm]
-
+        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: ${{ matrix.python }}
+      - uses: dtolnay/rust-toolchain@stable
 
-      - name: Install dependencies
-        run: uv sync --locked --no-dev
+      - uses: Swatinem/rust-cache@v2
+
+      # The DAV suite (dav-tests) needs an etebase server; it runs in dav-tests.yml.
+      - name: Unit tests
+        run: cargo test --workspace --locked
+
+      - name: Smoke test the binary
+        shell: bash
+        run: cargo run --locked -p etesync-dav -- --version
+
+  msrv:
+    name: Minimum supported Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@1.89
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo check --workspace --locked
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: docker build -t etesync-dav:ci .
 
       - name: Smoke test
-        run: |
-          uv run --no-sync etesync-dav --version
-          uv run --no-sync python -m etesync_dav --version
-
-      - name: Build sdist and wheel
-        run: uv build
+        run: docker run --rm etesync-dav:ci --version

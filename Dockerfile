@@ -1,31 +1,31 @@
-FROM python:3.13-slim
+FROM rust:1-slim-bookworm AS build
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+# libsodium is built from source by libsodium-sys.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends make \
+    && rm -rf /var/lib/apt/lists/*
 
-ENV ETESYNC_DATA_DIR="/data" \
-    ETESYNC_SERVER_HOSTS="0.0.0.0:37358,[::]:37358" \
-    UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=never \
-    UV_PROJECT_ENVIRONMENT=/opt/venv \
-    PATH="/opt/venv/bin:$PATH"
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked -p etesync-dav \
+    && cp target/release/etesync-dav /usr/local/bin/etesync-dav
 
-WORKDIR /app
-
-# Install dependencies first so they are cached independently of the source
-RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,source=uv.lock,target=uv.lock \
-    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --locked --no-dev --no-install-project
-
-COPY . /app
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-editable
+FROM debian:bookworm-slim
 
 RUN set -ex ;\
+        apt-get update ;\
+        apt-get install -y --no-install-recommends ca-certificates ;\
+        rm -rf /var/lib/apt/lists/* ;\
         useradd etesync ;\
         mkdir -p /data ;\
         chown -R etesync: /data
+
+COPY --from=build /usr/local/bin/etesync-dav /usr/local/bin/etesync-dav
+
+ENV ETESYNC_DATA_DIR="/data" \
+    ETESYNC_SERVER_HOSTS="0.0.0.0:37358,[::]:37358"
 
 VOLUME /data
 EXPOSE 37358

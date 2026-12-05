@@ -4,6 +4,9 @@
 macOS' `launchd`. See the manual pages for `launchd`, `launchd.plist`,
 and `launchctl` for details.
 
+It runs `/usr/local/bin/etesync-dav`. If you installed `etesync-dav.app` instead, change `Program`
+to `/Applications/etesync-dav.app/Contents/MacOS/etesync-dav`.
+
 You should place this file in:
 
     ~/Library/LaunchAgents

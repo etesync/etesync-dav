@@ -1,0 +1,37 @@
+PROPFIND /<user>/<col:Work>/
+status: 207
+content-type: text/xml;charset=utf-8
+dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}displayname: Work
+        {http://apple.com/ns/ical/}calendar-color: #3a429cff
+        {urn:ietf:params:xml:ns:caldav}calendar-description: Work stuff
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}propstat
+      {DAV:}prop
+        {urn:ietf:params:xml:ns:carddav}addressbook-description
+      {DAV:}status: HTTP/1.1 404 Not Found
+    {DAV:}href: /<user>/<col:Work>/
+
+PROPFIND /<user>/<col:Chores>/
+status: 207
+content-type: text/xml;charset=utf-8
+dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}displayname: Chores
+        {http://apple.com/ns/ical/}calendar-color: #00ff00
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}propstat
+      {DAV:}prop
+        {urn:ietf:params:xml:ns:caldav}calendar-description
+        {urn:ietf:params:xml:ns:carddav}addressbook-description
+      {DAV:}status: HTTP/1.1 404 Not Found
+    {DAV:}href: /<user>/<col:Chores>/

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Login{% endblock %}
+
+{% block content %}
+<form action="" method="post">
+  <input id="csrf_token" name="csrf_token" type="hidden" value="{{ csrf }}">
+  <div class="form-group">
+    <div>
+      <label for="username">Username</label>
+    </div>
+    <input id="username" name="username" required type="text" value="{{ form_username }}">
+  </div>
+  <div class="form-group">
+    <div>
+      <label for="login_password">Account Password</label>
+    </div>
+    <input id="login_password" name="login_password" required type="password" value="">
+  </div>
+  {% if errors %}
+    <div class="alert alert-danger">
+      {{ errors }}
+    </div>
+  {% endif %}
+  <button id="send_button" class="btn btn-success">Login</button>
+  <div style="padding-top: 1em;">
+    Or alternatively, <a href="{{ urls.add_user }}">add a new account</a>.
+  </div>
+</form>
+{% endblock content %}

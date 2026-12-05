@@ -1,0 +1,44 @@
+REPORT /<user>/<col:My Calendar>/
+status: 207
+content-type: text/xml;charset=utf-8
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}getetag: <etag>
+        {urn:ietf:params:xml:ns:caldav}calendar-data: 
+          BEGIN:VCALENDAR
+            PRODID:<volatile>
+            VERSION:2.0
+            BEGIN:VEVENT
+              DTEND:20240102T110000Z
+              DTSTAMP:<volatile>
+              DTSTART:20240102T100000Z
+              SUMMARY:A
+              UID:a
+            END:VEVENT
+          END:VCALENDAR
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}href: /<user>/<col:My Calendar>/a.ics
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}getetag: <etag>
+        {urn:ietf:params:xml:ns:caldav}calendar-data: 
+          BEGIN:VCALENDAR
+            PRODID:<volatile>
+            VERSION:2.0
+            BEGIN:VEVENT
+              DTEND:20240102T110000Z
+              DTSTAMP:<volatile>
+              DTSTART:20240102T100000Z
+              SUMMARY:B
+              UID:b
+            END:VEVENT
+          END:VCALENDAR
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}href: /<user>/<col:My Calendar>/b.ics
+  {DAV:}response
+    {DAV:}href: /<user>/<col:My Calendar>/missing.ics
+    {DAV:}status: HTTP/1.1 404 Not Found

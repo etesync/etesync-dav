@@ -1,0 +1,24 @@
+[package]
+name = "etesync-dav-webui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+async-trait = "0.1.92"
+axum = "0.8.9"
+axum-extra = { version = "0.12.6", features = ["cookie-signed"] }
+base64 = "0.23.1"
+minijinja = "3.1.0"
+rand = "0.10.4"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokio = { version = "1.54.1", features = ["time", "rt"] }
+tracing = "0.1.44"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+tower = { version = "0.5.3", features = ["util"] }

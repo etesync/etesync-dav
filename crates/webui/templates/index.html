@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% import "icons.html" as icons %}
+{% block head %}
+{{ super() }}
+{% if initial_sync %}<meta http-equiv="refresh" content="5">{% endif %}
+<script>
+  function togglePassword(button) {
+    const field = document.getElementById('password');
+    const shown = field.dataset.shown === 'true';
+    field.textContent = shown ? '••••••••••••••••' : field.dataset.password;
+    field.dataset.shown = shown ? 'false' : 'true';
+    button.innerHTML = document.getElementById(shown ? 'icon-eye' : 'icon-eye-off').innerHTML;
+    button.title = shown ? 'Show password' : 'Hide password';
+  }
+</script>
+{% endblock %}
+
+{% block content %}
+{% if osx_ssl_warning %}
+<div class="alert alert-danger" style="text-align: center;">
+  <p>
+  Contacts.app and Calendar.app on macOS and Windows Calendar and Windows People on Windows require SSL even when explicitly disabled. <br/>
+  For more information please refer to the <a href="https://github.com/etesync/etesync-dav/wiki/MacOS-instructions">macOS instructions</a> or <a href="https://github.com/etesync/etesync-dav/wiki/Windows-10-instructions">Windows 10 instructions</a>.
+  </p>
+  <p style="font-weight: bold;">
+  etesync-dav will switch to HTTPS right away: use <code>https://</code> in your clients' server URL afterwards.
+  </p>
+  <div>
+    <form method="post" action="{{ urls.certgen }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf }}"/>
+      <button class="btn btn-success">Setup SSL</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if initial_sync %}
+<div class="alert alert-info">
+  Fetching your data from EteSync for the first time&hellip; Your calendars and contacts will be
+  available to your apps once this finishes (this page refreshes by itself).
+</div>
+{% elif sync_error %}
+<div class="alert alert-warning">
+  The last sync with EteSync failed (it will be retried): {{ sync_error }}
+</div>
+{% endif %}
+
+<h2>Welcome {{ username }}!</h2>
+<p>
+Add a CalDAV/CardDAV account to your apps with these details:
+</p>
+
+<table class="creds">
+  <tr>
+    <th>Server URL</th>
+    <td>
+      <code>{{ server_url }}</code>
+      <button class="icon-btn" title="Copy server URL" data-copy="{{ server_url }}" onclick="copyText(this, this.dataset.copy)">{{ icons.copy() }}</button>
+    </td>
+  </tr>
+  <tr>
+    <th>Username</th>
+    <td>
+      <code>{{ username }}</code>
+      <button class="icon-btn" title="Copy username" data-copy="{{ username }}" onclick="copyText(this, this.dataset.copy)">{{ icons.copy() }}</button>
+    </td>
+  </tr>
+  <tr>
+    <th>Password</th>
+    <td>
+      <code id="password" data-password="{{ password }}" data-shown="false">••••••••••••••••</code>
+      <button class="icon-btn" title="Show password" onclick="togglePassword(this)">{{ icons.eye() }}</button>
+      <button class="icon-btn" title="Copy password" data-copy="{{ password }}" onclick="copyText(this, this.dataset.copy)">{{ icons.copy() }}</button>
+    </td>
+  </tr>
+</table>
+<template id="icon-eye">{{ icons.eye() }}</template>
+<template id="icon-eye-off">{{ icons.eye_off() }}</template>
+
+<p class="text-muted">
+Most apps find your calendars, task lists and address books from the server URL. For apps that need
+the address of each one, see the <a href="{{ urls.user_index }}">collection list</a>.
+</p>
+
+<h3 style="margin-top: 3rem;">Remove account</h3>
+<p class="text-muted">
+Removes <strong>{{ username }}</strong> from etesync-dav on this computer: its DAV password and
+local cache are deleted and you are logged out. Your data on the EteSync server is not affected,
+and you can add the account again at any time (it gets a new DAV password).
+</p>
+<form method="post" action="{{ urls.remove_user }}" data-confirm="Remove {{ username }} from etesync-dav? Apps using its DAV password will stop syncing." onsubmit="return confirm(this.dataset.confirm);">
+  <input type="hidden" name="csrf_token" value="{{ csrf }}"/>
+  <input type="hidden" name="username" value="{{ username }}"/>
+  <button class="btn btn-danger">Remove account</button>
+</form>
+{% endblock content %}

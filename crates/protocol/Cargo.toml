@@ -1,0 +1,22 @@
+[package]
+name = "etesync-dav-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+async-trait = "0.1.92"
+axum = "0.8.9"
+base64 = "0.23.1"
+bytes = "1.12.2"
+chrono = "0.4.45"
+etesync-dav-vobject = { version = "0.40.0-alpha.1", path = "../vobject" }
+http = "1.6.0"
+percent-encoding = "2.3.2"
+roxmltree = "0.21.2"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["time", "macros", "rt"] }
+tracing = "0.1.44"

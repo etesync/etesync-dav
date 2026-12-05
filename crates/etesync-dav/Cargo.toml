@@ -1,0 +1,33 @@
+[package]
+name = "etesync-dav"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+async-trait = "0.1.92"
+axum = "0.8.9"
+axum-server = { version = "0.9.2", features = ["tls-rustls"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+etesync-dav-protocol = { version = "0.40.0-alpha.1", path = "../protocol" }
+etesync-dav-store = { version = "0.40.0-alpha.1", path = "../store" }
+etesync-dav-webui = { version = "0.40.0-alpha.1", path = "../webui" }
+libc = "0.2.191"
+rcgen = "0.14.11"
+rpassword = "7.5.5"
+time = "0.3.55"
+tokio = { version = "1.54.1", features = ["full"] }
+tower-http = { version = "0.7.1", features = ["compression-gzip"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+webbrowser = "1.2.8"
+
+[target."cfg(windows)".build-dependencies]
+winresource = "0.1.34"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_System_Console"] }

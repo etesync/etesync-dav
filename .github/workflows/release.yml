@@ -1,9 +1,18 @@
 name: Release
 
+# On a version tag (v0.40.0, or v0.40.0-alpha.1 for a pre-release): build the binaries and the
+# PyPI wheels, publish to PyPI and Docker Hub, and create the GitHub release.
+#
+# Pre-releases (tags with a "-", like v0.40.0-alpha.1) are marked as such everywhere: the GitHub
+# release is a pre-release (not "Latest"), the PyPI version is a PEP 440 pre-release (0.40.0a1,
+# which pip and uv only install when asked), and on Docker Hub only the full version tag is
+# pushed (not X.Y or latest).
+
 on:
   push:
     tags:
       - v*
+  workflow_dispatch:  # Build everything without publishing (for testing the workflow).
 
 permissions:
   contents: read
@@ -12,52 +21,144 @@ defaults:
   run:
     shell: bash
 
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   check_version:
     name: Check tag matches version
     runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Compare tag with etesync_dav.__version__
+      - id: check
+        name: Compare the tag with the Cargo version
         run: |
-          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' etesync_dav/__init__.py)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package version $version"
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the version in Cargo.toml ($version)"
             exit 1
           fi
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
 
-  build_pyinstaller:
-    name: Build binaries on ${{ matrix.os }}
+  binaries:
+    name: Binary (${{ matrix.name }})
     needs: check_version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-22.04-arm]
-
+        include:
+          - { name: linux-amd64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { name: linux-arm64, os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          - { name: windows, os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { name: mac, os: macos-latest, target: aarch64-apple-darwin }
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}${{ matrix.name == 'mac' && ',x86_64-apple-darwin' || '' }}
 
-      - name: Install dependencies
-        run: uv sync --locked --no-dev --group bundle
-
-      - name: Build binaries
+      - name: Build
         run: |
-          cd pyinstaller
-          uv run --no-sync sh ./bundle.sh
+          set -ex
+          cargo build --release --locked -p etesync-dav --target ${{ matrix.target }}
+          if [ "${{ matrix.name }}" = mac ]; then
+            cargo build --release --locked -p etesync-dav --target x86_64-apple-darwin
+          fi
+
+      - name: Package
+        run: |
+          set -ex
+          mkdir -p deploy
+          bin=target/${{ matrix.target }}/release/etesync-dav
+          case "${{ matrix.name }}" in
+            linux-*)
+              "$bin" --version
+              cp "$bin" "deploy/${{ matrix.name }}-etesync-dav"
+              ;;
+            windows)
+              "$bin.exe" --version
+              cp "$bin.exe" deploy/etesync-dav.exe
+              ;;
+            mac)
+              # A universal binary, plus the same binary as an .app bundle (as before).
+              mkdir -p dist
+              lipo -create -output dist/etesync-dav "$bin" target/x86_64-apple-darwin/release/etesync-dav
+              dist/etesync-dav --version
+              version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+              app=dist/etesync-dav.app/Contents
+              mkdir -p "$app/MacOS" "$app/Resources"
+              cp dist/etesync-dav "$app/MacOS/"
+              cp assets/ic_launcher.icns "$app/Resources/"
+              sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Info.plist"
+              (cd dist && zip -r ../deploy/mac-etesync-dav.zip etesync-dav etesync-dav.app)
+              ;;
+          esac
 
       - uses: actions/upload-artifact@v7
         with:
-          name: dist-${{ matrix.os }}
-          path: ./pyinstaller/deploy/*
+          name: dist-${{ matrix.name }}
+          path: ./deploy/*
+          if-no-files-found: error
+
+  wheels:
+    name: PyPI wheel (${{ matrix.name }})
+    needs: check_version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: manylinux-x86_64, os: ubuntu-latest, target: x86_64, manylinux: "2_28" }
+          - { name: manylinux-aarch64, os: ubuntu-24.04-arm, target: aarch64, manylinux: "2_28" }
+          - { name: musllinux-x86_64, os: ubuntu-latest, target: x86_64, manylinux: musllinux_1_2 }
+          - { name: musllinux-aarch64, os: ubuntu-24.04-arm, target: aarch64, manylinux: musllinux_1_2 }
+          - { name: windows-x64, os: windows-latest, target: x64, manylinux: "" }
+          - { name: macos-universal, os: macos-latest, target: universal2-apple-darwin, manylinux: "" }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'auto' }}
+          args: --release --locked --out dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheel-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: PyPI sdist
+    needs: check_version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdist
+          path: dist/*.tar.gz
           if-no-files-found: error
 
   pypi:
     name: Publish to PyPI
-    needs: check_version
+    if: github.ref_type == 'tag'
+    needs: [wheels, sdist]
     runs-on: ubuntu-latest
     environment:
       name: Release
@@ -65,27 +166,83 @@ jobs:
     permissions:
       id-token: write  # PyPI trusted publishing
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
 
       - uses: astral-sh/setup-uv@v7
 
-      - name: Build sdist and wheel
-        run: uv build
-
       - name: Publish
-        run: uv publish --trusted-publishing always
+        run: uv publish --trusted-publishing always dist/*
+
+  # The image is built on a native runner per architecture (building Rust under QEMU emulation
+  # takes far too long), pushed by digest, and the digests are merged into one manifest.
+  docker_build:
+    name: Docker image (${{ matrix.platform }})
+    needs: check_version
+    runs-on: ${{ matrix.os }}
+    environment:
+      name: Release
+      url: https://hub.docker.com/r/etesync/etesync-dav
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux/amd64, os: ubuntu-latest, arch: amd64 }
+          - { platform: linux/arm64, os: ubuntu-24.04-arm, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        if: github.ref_type == 'tag'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          outputs: type=image,name=etesync/etesync-dav,push-by-digest=true,name-canonical=true,push=${{ github.ref_type == 'tag' }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+      - name: Export the digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "$RUNNER_TEMP/digests/${digest#sha256:}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
 
   docker:
     name: Publish to Docker Hub
-    needs: check_version
+    if: github.ref_type == 'tag'
+    needs: docker_build
     runs-on: ubuntu-latest
     environment:
       name: Release
       url: https://hub.docker.com/r/etesync/etesync-dav
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/setup-qemu-action@v4
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
 
       - uses: docker/setup-buildx-action@v4
 
@@ -98,24 +255,22 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: etesync/etesync-dav
+          # Pre-releases only get the full version tag; X.Y and "latest" are for releases.
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-          # Also tags "latest" for non-prerelease versions
 
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Create the manifest and push the tags
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf 'etesync/etesync-dav@sha256:%s ' *)
 
   github_release:
     name: Create GitHub release
-    needs: build_pyinstaller
+    if: github.ref_type == 'tag'
+    needs: [check_version, binaries]
     runs-on: ubuntu-latest
     environment: Release
     permissions:
@@ -145,8 +300,14 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.check_version.outputs.prerelease }}
         run: |
+          flags=()
+          if [ "$PRERELEASE" = true ]; then
+            flags+=(--prerelease)
+          fi
           gh release create "$GITHUB_REF_NAME" dist/* \
             --verify-tag \
             --title "$GITHUB_REF_NAME" \
-            --notes-file notes.md
+            --notes-file notes.md \
+            "${flags[@]}"
