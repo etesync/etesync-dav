@@ -89,7 +89,10 @@ issues. That said, it is a big step up from the Python version:
   anti-framing headers.
 
 ### Removed
-* Legacy EteSync 1.0 accounts (`--legacy`). Use EteSync 2.0 (etebase) accounts.
+* Legacy EteSync 1.0 accounts (`--legacy`, and `ETESYNC_DATABASE_FILE`, their cache). Use EteSync
+  2.0 (etebase) accounts. Such accounts left in the data directory are warned about at startup.
+* Radicale command-line options (the Python version passed unknown options on to Radicale): they
+  are now an error, with a note explaining why. Use the `ETESYNC_*` environment variables.
 * The Python package internals. The `etesync-dav` command-line interface is unchanged (and is still
   installable with `pip install etesync-dav`, now as a prebuilt binary).
 

@@ -160,3 +160,18 @@ async fn version_flag() {
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(text.to_lowercase().contains("etesync"), "{text}");
 }
+
+/// Unknown command-line options are an error (not silently ignored), so a mistyped option in a
+/// service file is noticed.
+#[tokio::test(flavor = "multi_thread")]
+async fn unknown_option_is_an_error() {
+    let env = env().await;
+    let inst = env.instance().await;
+    let out = tokio::process::Command::from(inst.dav_command(&["--no-such-option"]))
+        .output()
+        .await
+        .unwrap();
+    assert!(!out.status.success(), "accepted an unknown option");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("--no-such-option"), "{err}");
+}

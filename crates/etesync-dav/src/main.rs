@@ -4,6 +4,7 @@
 // `attach_parent_console` for output when started from a terminal.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod checks;
 mod serve;
 mod tls;
 
@@ -177,7 +178,25 @@ fn main() {
     unsafe {
         libc::umask(0o077);
     }
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        // The Python version passed unknown options on to Radicale: say why they fail now.
+        Err(e)
+            if e.kind() == clap::error::ErrorKind::UnknownArgument
+                && !std::env::args()
+                    .nth(1)
+                    .is_some_and(|a| a == "manage" || a == "certgen") =>
+        {
+            let _ = e.print();
+            eprintln!(
+                "\nNote: etesync-dav no longer runs on Radicale, so Radicale's command-line options \
+                 (like --hosts or --config) aren't supported. Use the ETESYNC_* environment \
+                 variables instead (see the README)."
+            );
+            std::process::exit(2);
+        }
+        Err(e) => e.exit(),
+    };
     if cli.version {
         println!("EteSync DAV version: {}", env!("CARGO_PKG_VERSION"));
         return;

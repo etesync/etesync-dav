@@ -207,6 +207,7 @@ async fn serve() -> Result<()> {
     let first_run = !paths.data_dir.exists();
     let accounts = Arc::new(Accounts::open(paths.clone())?);
     let store = Arc::new(EtebaseStore::new(accounts.clone(), SyncTiming::from_env())?);
+    crate::checks::warn_about_ignored_accounts(&accounts);
     for user in accounts.list().unwrap_or_default() {
         store.start(&user);
     }
