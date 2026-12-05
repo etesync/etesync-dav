@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% for collection_type, collection_list in collections %}
+<h3>{{ collection_type }}</h3>
+<ul>
+  {% for collection in collection_list %}
+  <li class="d-flex" style="margin-bottom: 1.5rem;">
+    {{ collection.name }}&nbsp;
+    <a href="{{ collection.href }}">[link]</a> <code>{{ collection.href }}</code>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>
+  No collections found. This should not happen, please contact support.
+</p>
+{% endfor %}
+{% endblock content %}

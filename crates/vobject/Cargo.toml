@@ -1,0 +1,15 @@
+[package]
+name = "etesync-dav-vobject"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+calcard = "0.3.14"
+chrono = "0.4.45"
+chrono-tz = "0.10.4"
+rrule = "0.14.0"
+thiserror = "2.0.21"

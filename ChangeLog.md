@@ -1,5 +1,85 @@
 # Changelog
 
+## Version 0.40.0-alpha.1 (Rust rewrite, alpha)
+
+**This is an alpha.** etesync-dav has been rewritten from scratch in Rust, and the rewrite is
+completely AI-written and experimental. Please keep a backup of your data directory and report any
+issues. That said, it is a big step up from the Python version:
+
+* **Compatibility conformance suite.** A black-box CalDAV/CardDAV test suite (`dav-tests/`, ~200
+  tests, including Radicale's own DAV tests ported over) runs against both the old Python
+  implementation and the new one. The Rust implementation passes all of it, and the suite pins
+  down every behaviour where it deliberately differs (always a fix).
+* **The important code uses the hand-written etebase libraries.** All the crypto and sync talk to
+  the EteSync server goes through `etebase-rs`, the same official library the other EteSync clients
+  rely on, so the critical core is the well-tested, hand-written code, not new code.
+* **No more Radicale.** The Python version depended on specific Radicale (and vobject, peewee, …)
+  versions, which made it very finicky to install, especially on Linux distributions packaging it
+  against the system's Radicale. etesync-dav is now a single self-contained binary with no runtime
+  dependencies.
+* **Much faster and lighter** (500 events in one calendar, same machine and server):
+
+  | | 0.37.0 (Python) | 0.40.0 (Rust) |
+  |---|---|---|
+  | startup | 0.22 s | 0.05 s |
+  | PROPFIND depth 1 (all ETags) | 373 ms | 6.9 ms |
+  | calendar-multiget (all items) | 389 ms | 6.8 ms |
+  | calendar-query (one month) | 293 ms | 3.1 ms |
+  | sync-collection | unsupported | 5.3 ms |
+  | PUT (one item) | 30 ms | 24 ms |
+  | memory (RSS) | 74 MB | 21 MB |
+
+* **"database is locked" is fixed.** The local cache uses one SQLite connection in WAL mode with
+  short transactions, and no network I/O ever happens while the database is held.
+* **Upgrading is automatic.** The first start imports the existing data directory: the same DAV
+  password, the same hrefs, the same ETags (so clients don't re-download everything), and changes
+  that weren't pushed to the server yet are pushed. See "Upgrading from the Python version" in the
+  README.
+
+### New
+* `sync-collection` (RFC 6578) support: clients sync only what changed instead of comparing every
+  ETag.
+* Creating calendars, task lists and address books from clients (MKCALENDAR, MKCOL, extended
+  MKCOL), renaming/recolouring them (PROPPATCH) and deleting them.
+* Free-busy reports (`free-busy-query`) and correct `expand` for recurring events (overrides,
+  EXDATE/RDATE, per-instance DTSTART, custom VTIMEZONEs).
+* vCard 4.0 negotiation (RFC 6352 `address-data` version and `supported-address-data`); 3.0 is still
+  served by default. The 4.0→3.0 conversion is now a proper one (photos, URLs, TEL URIs, PREF,
+  year-less birthdays, …) and contacts are stored as the client sent them.
+* MOVE between collections.
+* `etesync-dav certgen --force` regenerates the certificate; the server picks it up without a
+  restart. Certificates are valid for 825 days with the serverAuth usage, so macOS and iOS accept
+  them.
+* `REQUESTS_CA_BUNDLE`/`SSL_CERT_FILE` (and `HTTP(S)_PROXY`/`ALL_PROXY`, including SOCKS) are
+  honoured when talking to a self-hosted EteSync server.
+* Logging: `-D/--debug` logs every request; `ETESYNC_LOG` and `ETESYNC_LOGFILE`.
+
+### Fixed (all covered by the test suite)
+* Fetching a single item could fail with 500 (Radicale 3.2 `last_modified` assertion).
+* `PROPFIND` with `allprop`/`propname`, and `PROPFIND /` with depth 1, crashed (500).
+* `PROPPATCH` always failed; deleting a collection crashed.
+* The href→item mapping was global rather than per collection: the same file name in two
+  collections resolved to the wrong item (500).
+* Re-creating an item with the UID of a deleted one failed (500).
+* A missing collection gave 500 instead of 404; a Basic auth header without `:` gave 500 instead of
+  401; an XML entity bomb gave 500 instead of 400.
+* The first request after a failed background sync (e.g. offline) failed with 500.
+* Several users on one instance could hit "database is locked".
+* Time-range filters and `expand` on recurring events: the master's DTSTART was repeated on every
+  instance and overrides/EXDATE timing were ignored; all-day recurring events could fail to parse.
+* vCard: photo URLs lost their `http` prefix (`https://x` became `s://x`), and vCard 4.0 syntax
+  leaked into 3.0 output.
+* Address books reported `supported-calendar-component-set`.
+* The web UI cached the user list, so accounts added from the command line needed a restart.
+* The security fixes of 0.37.0 are kept and extended: owner-only data files, the web UI only
+  removes the logged-in account, SameSite cookies, CSRF tokens plus an Origin check, a Host check,
+  anti-framing headers.
+
+### Removed
+* Legacy EteSync 1.0 accounts (`--legacy`). Use EteSync 2.0 (etebase) accounts.
+* The Python package internals. The `etesync-dav` command-line interface is unchanged (and is still
+  installable with `pip install etesync-dav`, now as a prebuilt binary).
+
 ## Version 0.37.0
 * Security: the web UI "remove account" action only removes the logged-in account. Previously any logged-in user could remove any other account on the same etesync-dav instance.
 * Security: credentials, stored sessions, the local cache database and the TLS private key are now created owner-only (0600), and existing files are tightened on startup. Previously they were created with the default umask (often world-readable; the default data directory itself was already 0700).

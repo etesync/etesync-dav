@@ -1,9 +1,13 @@
 [Unit]
-Description=Cal/CardDAV frontend for Etesync
+Description=CalDAV and CardDAV frontend for EteSync
+Documentation=https://github.com/etesync/etesync-dav
+After=network-online.target
 
 [Service]
 Type=simple
 ExecStart=/usr/bin/etesync-dav
+Restart=on-failure
+RestartSec=30
 
 [Install]
 WantedBy=default.target

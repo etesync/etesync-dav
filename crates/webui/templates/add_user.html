@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Add User{% endblock %}
+
+{% block head %}
+{{ super() }}
+<script>
+  function formSubmitted() {
+    document.getElementById('send_button').classList.add('hidden');
+    document.getElementById('loading_indicator').classList.remove('hidden');
+  }
+</script>
+
+<style>
+.lds-ring {
+  display: inline-block;
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+.lds-ring div {
+  box-sizing: border-box;
+  display: block;
+  position: absolute;
+  width: 51px;
+  height: 51px;
+  margin: 6px;
+  border: 6px solid #fff;
+  border-radius: 50%;
+  animation: lds-ring 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+  border-color: #777 transparent transparent transparent;
+}
+.lds-ring div:nth-child(1) {
+  animation-delay: -0.45s;
+}
+.lds-ring div:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.lds-ring div:nth-child(3) {
+  animation-delay: -0.15s;
+}
+
+@keyframes lds-ring {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.hidden {
+  display: none;
+  visibility: hidden;
+}
+</style>
+{% endblock %}
+
+
+{% block content %}
+<form action="" method="post" onsubmit="formSubmitted()">
+  <input id="csrf_token" name="csrf_token" type="hidden" value="{{ csrf }}">
+  <div class="form-group">
+    <div>
+      <label for="username">Username</label>
+    </div>
+    <input id="username" name="username" required type="text" value="{{ form_username }}">
+  </div>
+  <div class="form-group">
+    <div>
+      <label for="login_password">Account Password</label>
+    </div>
+    <input id="login_password" name="login_password" required type="password" value="">
+  </div>
+  <div class="form-group">
+    <div>
+      <label for="server_url">Server URL (Leave Empty for Default)</label>
+    </div>
+    <input id="server_url" name="server_url" type="url" value="{{ form_server_url }}">
+  </div>
+  {% if errors %}
+    <div class="alert alert-danger">
+      {{ errors }}
+    </div>
+  {% endif %}
+  <button id="send_button" class="btn btn-success">Add</button>
+  <div style="padding-top: 1em;">
+    Legacy EteSync (1.0) accounts are no longer supported; please migrate to EteSync 2.0.
+  </div>
+</form>
+<div id="loading_indicator" class="hidden">
+  <div class="lds-ring"><div></div><div></div><div></div><div></div></div>
+  <p>Deriving encryption keys, please wait&hellip;</p>
+</div>
+{% endblock content %}

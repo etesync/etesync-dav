@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [legacy]
+        target: [legacy, rust]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,17 +36,24 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: dav-tests
+          workspaces: |
+            .
+            dav-tests
 
       - name: Set up the etebase server and the legacy baseline
         run: dav-tests/scripts/setup-test-env.sh
+
+      # The rust target also runs the upgrade tests, which start the legacy implementation first.
+      - name: Build etesync-dav
+        if: matrix.target == 'rust'
+        run: cargo build --locked -p etesync-dav
 
       - name: Run the suite
         working-directory: dav-tests
         env:
           DAV_TARGET: ${{ matrix.target }}
           TMPDIR: ${{ runner.temp }}
-        run: cargo test
+        run: cargo test --locked
 
       - name: Upload server logs on failure
         if: failure()

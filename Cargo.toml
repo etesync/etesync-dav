@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/etesync-dav",
+    "crates/protocol",
+    "crates/store",
+    "crates/vobject",
+    "crates/webui",
+]
+# The DAV suite is its own workspace: it is implementation-agnostic (it also runs against the
+# Python implementation), and it uses etebase with networking, which the store must not get.
+exclude = ["dav-tests"]
+
+[workspace.package]
+version = "0.40.0-alpha.1"
+edition = "2024"
+license = "GPL-3.0-only"
+authors = ["Tom Hacohen <tom@stosb.com>"]
+repository = "https://github.com/etesync/etesync-dav"
+rust-version = "1.89"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

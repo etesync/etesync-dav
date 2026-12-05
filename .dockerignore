@@ -1,1 +1,4 @@
-.gitignore
+target
+.test-env
+.git
+**/__pycache__

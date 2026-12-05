@@ -1,0 +1,37 @@
+# PyPI packaging: `pip install etesync-dav` installs the prebuilt Rust binary (maturin, bindings =
+# "bin"). The version comes from Cargo.toml.
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "etesync-dav"
+dynamic = ["version"]
+description = "A CalDAV and CardDAV frontend for EteSync"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Tom Hacohen", email = "tom@stosb.com" }]
+keywords = ["etesync", "encryption", "sync", "pim", "caldav", "carddav"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Rust",
+    "Topic :: Office/Business :: Scheduling",
+]
+requires-python = ">=3.8"
+
+[project.urls]
+Homepage = "https://github.com/etesync/etesync-dav"
+Documentation = "https://github.com/etesync/etesync-dav/blob/master/README.md#installation"
+Changelog = "https://github.com/etesync/etesync-dav/blob/master/ChangeLog.md"
+Issues = "https://github.com/etesync/etesync-dav/issues"
+Source = "https://github.com/etesync/etesync-dav"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "crates/etesync-dav/Cargo.toml"
+strip = true

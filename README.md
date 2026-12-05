@@ -7,13 +7,18 @@ This is a CalDAV and CardDAV adapter for [EteSync](https://www.etesync.com)
 
 ![GitHub tag](https://img.shields.io/github/tag/etesync/etesync-dav.svg)
 [![PyPI](https://img.shields.io/pypi/v/etesync-dav.svg)](https://pypi.python.org/pypi/etesync-dav/)
-[![Build Status](https://travis-ci.com/etesync/etesync-dav.svg?branch=master)](https://travis-ci.com/etesync/etesync-dav)
 [![Chat with us](https://img.shields.io/badge/chat-IRC%20|%20Matrix%20|%20Web-blue.svg)](https://www.etebase.com/community-chat/)
 
 This package provides a local CalDAV and CardDAV server that acts as an EteSync compatibility layer (adapter).
 It's meant for letting desktop CalDAV and CardDAV clients such as Thunderbird, Outlook and Apple Contacts connect with EteSync.
 
 If all you want is to access your data from a computer, you are probably better off using [the web app](https://pim.etesync.com).
+
+> **This is an alpha release of a complete rewrite in Rust.** The rewrite was done with AI
+> assistance. It is checked against a black-box CalDAV/CardDAV conformance suite that the
+> previous (Python) version also runs, and it passes all of it, but it's new code: please report
+> any problem you find. Version 0.37.0 of the Python implementation remains available.
+> See [Upgrading from the Python version](#upgrading-from-the-python-version).
 
 # Installation
 
@@ -39,6 +44,22 @@ Don't forget to set up EteSync to automatically start on startup. Instructions f
 
 * `ETESYNC_LISTEN_ADDRESS`: a hostname or IP address to listen on. Requests to a different host/ip will be block for the admin UI. Uses as the default value for the next setting.
 * `ETESYNC_SERVER_HOSTS`: defaults to `{ETESYNC_LISTEN_ADDRESS}:37358`. Otherwise, a list of IP masks, hostnames, and ports for the server to listen on. E.g. `0.0.0.0:37358,[::]:37358` for listening on all ipv4 and ipv6 addresses and port 37358, or `localhost:37358` to only allow requests from localhost.
+
+All the environment variables:
+
+| Variable | Default | |
+|---|---|---|
+| `ETESYNC_LISTEN_ADDRESS` | `localhost` | Address to listen on; also the host name the management UI answers to (besides `localhost`). |
+| `ETESYNC_LISTEN_PORT` | `37358` | Port, when `ETESYNC_SERVER_HOSTS` isn't set. |
+| `ETESYNC_SERVER_HOSTS` | `{ETESYNC_LISTEN_ADDRESS}:{ETESYNC_LISTEN_PORT}` | Comma-separated `host:port` list to listen on (all addresses of a name are used). |
+| `ETESYNC_URL` | `https://api.etebase.com/partner/etesync/` | The etebase server for new accounts (self-hosting). |
+| `ETESYNC_DATA_DIR` | see [Data files](#data-files) | Where accounts and the local cache are kept. |
+| `ETESYNC_LOGFILE` | | Append the log to this file instead of the terminal. |
+| `ETESYNC_NO_WEBUI` | | Set to disable the management UI. |
+| `ETESYNC_DAV_URL` | `/` | Base of the collection links shown in the management UI (e.g. behind a reverse proxy). |
+| `ETESYNC_LOG` | `info` (`debug` with `-D`) | Log filter, e.g. `etesync_dav_store=debug`. |
+| `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` | system settings | Proxy for talking to the etebase server (SOCKS supported). |
+| `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` | | Extra trusted certificates (PEM) for a self-hosted etebase server. |
 
 # Setting up clients
 
@@ -135,10 +156,12 @@ It's probably easier to just follow [these instructions](https://www.howtogeek.c
 
 ### Linux (systemd)
 
-Make sure you have `/usr/lib/systemd/user/etesync-dav.service` on your system (should be there when installing from your distro's package manager), and then, to start the service:
+Make sure you have `/usr/lib/systemd/user/etesync-dav.service` on your system (should be there when installing from your distro's package manager, or copy [examples/systemd-user/etesync-dav.service](examples/systemd-user/etesync-dav.service)), and then, to start the service:
 `systemctl --user start etesync-dav`
 To enable auto-start on boot:
 `systemctl --user enable etesync-dav`
+
+A hardened, sandboxed unit is in [examples/systemd-sandbox](examples/systemd-sandbox).
 
 ### macOS
 
@@ -151,8 +174,6 @@ Follow [these instructions](https://www.howtogeek.com/228467/how-to-make-a-progr
 
 # Alternative Installation Methods
 
-This methods are not as easy as the pre-built binaries method above, but are also simple. Please follow the instructions below, following which follow the instructions in the [Configuration and running](#configuration-and-running) section.
-
 ## Docker
 
 Run one time initial setup to persist the required configuration into a docker volume. Check out the configuration section for more information.
@@ -162,10 +183,6 @@ Run one time initial setup to persist the required configuration into a docker v
 Run etesync-dav in a background docker container with configuration from previous step. This will (re)start the container on boot and after crashes.
 
     docker run --name etesync-dav -d -v etesync-dav:/data -p 37358:37358 --restart=always etesync/etesync-dav
-    
-After this, refer to the [Setting up clients](#setting-up-clients) section and start using it!
-
-### Updating
 
 To update to the latest version of the docker image, run:
 
@@ -183,33 +200,38 @@ To inspect the logs, run:
 
     journalctl --user -xeu etesync-dav
 
-## Windows systems
+## PyPI (pip / uv)
 
-You can either follow the Docker instructions above (get Docker [here](https://www.docker.com)), or alternatively install Python3 for windows from [here](https://www.python.org/downloads/windows).
+The PyPI package ships the native binary (no Python code; wheels for Linux, macOS and Windows):
 
-## Python (Linux, BSD and Mac)
+    uv tool install etesync-dav    # or: pipx install etesync-dav / pip install etesync-dav
 
-The easiest way is to install it as a tool with [uv](https://docs.astral.sh/uv/):
-
-    uv tool install etesync-dav
+While the Rust version is in alpha, it's published as a pre-release, which pip and uv only install
+when asked: `uv tool install --prerelease allow etesync-dav` or `pip install --pre etesync-dav`.
 
 Then run the etesync commands as explained in the [Configuration and running](#configuration-and-running) section:
 
     etesync-dav manage ...
     etesync-dav ...
 
-Alternatively, you can install it into a regular virtual environment with pip:
+## From source
 
-    python3 -m venv venv
-    ./venv/bin/pip install etesync-dav
-    ./venv/bin/etesync-dav ...
+You need a Rust toolchain ([rustup](https://rustup.rs)), and a C compiler and `make` (libsodium is
+built from source):
+
+    cargo install --git https://github.com/etesync/etesync-dav etesync-dav
+
+or, from a checkout:
+
+    cargo build --release
+    ./target/release/etesync-dav
 
 # Advanced usage
 
 ## CLI
 
 1. Open a terminal and navigate to the binary's location by typing `cd /path/to/file` (most likely `cd ~/Downloads`).
-2. Rename the binary to `etesync-dav` for ease of use, by e.g: `mv linux-etesync-dav etesync-dav`
+2. Rename the binary to `etesync-dav` for ease of use, by e.g: `mv linux-amd64-etesync-dav etesync-dav`
 3. Make it executable: `chmod +x etesync-dav`
 
 You need to first add an EteSync user using `./etesync-dav manage`, for example:
@@ -217,16 +239,18 @@ You need to first add an EteSync user using `./etesync-dav manage`, for example:
 `./etesync-dav manage add USERNAME`
 
 *Substitute `USERNAME` with the username you use with your
-EteSync account or self-hosted server.*
+EteSync account or self-hosted server.* You'll be asked for the account password (or pass `--password`).
 
 and then run the server:
 `./etesync-dav`
 
-**Note:** if you are using this with the legacy etesync server you should also pass `--legacy`
+Other `manage` commands: `del USERNAME`, `get USERNAME` (show the DAV credentials) and `list`.
+
+**Note:** legacy EteSync (1.0) accounts are no longer supported (`--legacy` was removed). Please migrate your account to EteSync 2.0.
 
 ## Self-hosting
 
-If you are self-hosting the EteSync server, just enter your server URL when adding your account.
+If you are self-hosting the EteSync server, just enter your server URL when adding your account (or pass `--server-url` to `manage add`).
 Alternatively, you can set the default URL to be used by setting the `ETESYNC_URL` environment
 variable to the URL of your server when running etesync-dav.
 By default it uses the official EteSync server at `etesync.com`.
@@ -245,12 +269,26 @@ or
 
 `export SSL_CERT_FILE=/path/file.crt`
 
+The system's trusted certificates are used as well.
+
 Alternatively, if the security of certificate is not an issue (say the server is on a private network and not publicly accessible), you can ignore the certificate completely with the following commands prior to starting the DAV bridge.
 
 ```bash
 export CURL_CA_BUNDLE='';
 export REQUESTS_CA_BUNDLE='';
 ```
+
+## HTTPS for the DAV server (macOS and Windows)
+
+Contacts.app and Calendar.app on macOS, and Windows Calendar and People, insist on HTTPS. Click
+"Setup SSL" in the management UI, or run:
+
+    etesync-dav certgen
+
+This creates a certificate for `localhost` in the data directory (valid for 825 days, as Apple
+requires) and adds it to the system's trusted certificates; from then on etesync-dav serves
+HTTPS. Use `certgen --force` to replace an existing certificate (e.g. one created by an older
+version, which macOS may reject).
 
 ## Debugging
 
@@ -260,9 +298,7 @@ In order to put `etesync-dav` in debug mode so it print extra debug information 
 ./etesync-dav -D
 ```
 
-While this works on Linux, BSD and macOS, the Windows pre-compiled binary is compiled in "no console" mode, which means
-it can't print to the terminal. In order to get the debug information on Windows, please redirect the output log to
-file, like so:
+To keep the output in a file (e.g. when running in the background), set `ETESYNC_LOGFILE`:
 
 ```bash
 set ETESYNC_LOGFILE=output.log
@@ -276,29 +312,60 @@ environment variable. This includes a database and the credentials cache.
 
 `ETESYNC_DATA_DIR` defaults to a subdirectory of the appropriate data directory
 for your platform. For example:
-1. `~/.local/share/etesync-dav` on Linux.
+1. `~/.local/share/etesync-dav` on Linux (`$XDG_DATA_HOME/etesync-dav`).
 2. `~/Library/Application Support/etesync-dav` on macOS
-3. `C:\Documents and Settings\<User>\Application Data\Local Settings\etesync\etesync-dav` on older Windows
-4. `C:\Users\<User>\AppData\Local\etesync\etesync-dav` on Windows 7 and up (Most likely)
+3. `C:\Users\<User>\AppData\Local\etesync\etesync-dav` on Windows
 
-See the [appdirs](https://pypi.python.org/pypi/appdirs) module docs for mor examples.
+The files:
+* `htpaswd`: the generated DAV passwords,
+* `etesync_creds`: the stored EteSync sessions,
+* `etesync_dav_cache.sqlite3`: the local cache (encrypted items, as received from the server),
+* `etesync.key`, `etesync.crt`: the HTTPS certificate, if set up.
+
+All of them are created readable by your user only.
+
+## Upgrading from the Python version
+
+Just replace the binary (or package) and start it: it uses the same data directory, the same
+`htpaswd` and `etesync_creds` files (so your DAV passwords stay the same), and imports the old
+cache (`etebase_data.db`) on first start. Item names and ETags are kept, so clients don't
+re-download or duplicate anything, and changes the old version hadn't uploaded yet are uploaded.
+The old files are left in place, so you can go back to the Python version if needed.
+
+What changes (beyond many bug fixes, listed in the [ChangeLog](ChangeLog.md)):
+* contacts are served as vCard 3.0 by default (as before, for Apple Contacts), but properly
+  converted, and clients that ask for vCard 4.0 get it unchanged;
+* incremental sync (`sync-collection`) is supported, so clients sync much faster;
+* calendars and address books can be created, renamed, recoloured and deleted from clients;
+* legacy EteSync (1.0) accounts are no longer supported.
 
 # Development
 
-The project is managed with [uv](https://docs.astral.sh/uv/):
+The code is a Rust workspace:
 
-    uv sync                       # create .venv with all dependencies
-    uv run etesync-dav            # run the server from the checkout
-    uv run ruff check .           # lint
-    uv run ruff format .          # format
-    uv run ty check               # type check
-    uv build                      # build sdist and wheel
+| Crate | |
+|---|---|
+| `crates/etesync-dav` | the binary: CLI, server, TLS |
+| `crates/protocol` | the CalDAV/CardDAV protocol layer (a port of Radicale's semantics), on a storage trait |
+| `crates/store` | accounts, the local cache, syncing with the etebase server (via [etebase-rs](https://github.com/etesync/etebase-rs)) |
+| `crates/vobject` | iCalendar/vCard: validation, filters, recurrence, expand, free-busy, vCard 3/4 conversion |
+| `crates/webui` | the management web UI |
+| `dav-tests` | the black-box DAV conformance and regression suite, a separate workspace since it is implementation-agnostic ([dav-tests/README.md](dav-tests/README.md)) |
 
-To build a standalone binary with PyInstaller:
+    cargo test                                   # unit tests
+    cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings
+    dav-tests/scripts/setup-test-env.sh          # once: etebase test server + Python baseline
+    cargo build && cd dav-tests && DAV_TARGET=rust cargo test   # the DAV suite
 
-    uv sync --group bundle
-    cd pyinstaller && uv run ./bundle.sh
+The DAV suite runs against both this implementation and the last Python release (v0.37.0); any
+difference in behaviour has to be declared in the test with a reason.
 
-# Credits
+CI (`.github/workflows`): `ci.yml` (rustfmt, clippy, unit tests on Linux/macOS/Windows, MSRV, the
+Docker image), `dav-tests.yml` (the DAV suite against both implementations) and `release.yml` (on
+`v*` tags: binaries for Linux/Windows/macOS including `etesync-dav.app`, and PyPI wheels published
+with trusted publishing).
 
-This depends on the [Radicale server](https://radicale.org) for operation.
+# License
+
+GPL-3.0-only. Parts of the protocol layer and of the test suite are ports of
+[Radicale](https://radicale.org) (GPL-3.0-or-later).

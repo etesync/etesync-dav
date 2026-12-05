@@ -11,7 +11,7 @@ To use etesync-dav via this unit you need to:
 * create your local user with the [management UI](http://localhost:37358)
 
 ## FAQ
-### How should I generate the credential files and Radicale configuration?
+### How should I generate the credential files?
 
 Create your local user with [management UI](http://localhost:37358) as described in the
 [readme](https://github.com/etesync/etesync-dav/blob/master/README.md#configuration-and-running)
@@ -40,33 +40,30 @@ because etesync-dav is not available in Debian and somebody has to do the instal
 This keeps the starting and installation in one place and means that only the latest version of etesync-dav is ever started.
 
 ### Why all the sandboxing systemd parameters?
-This unit installs many possibly untrusted dependencies.
-The sandboxing means that evil code does not have access to your files.
-Evil code can however steal your etesync password also well as stealing
-or modifying you calendar and contacts.
+Defence in depth: etesync-dav is a network service that holds your EteSync session. The sandboxing
+means that, should it ever be compromised, it does not have access to your files. It could however
+still steal your EteSync session as well as steal or modify your calendars and contacts.
 
 ### What about limiting network usage?
-This will be possible once
-[Add support for systemd socket activation](https://github.com/Kozea/Radicale/commit/2275ba4f9323e87eeac61f8811a4cc2773061e70)
-is available in etesync-dav.
-At that point a systemd socket file will open the network connection on localhost
-and etesync-dav can be limited to public IP address and the local DNS server.
+etesync-dav needs to reach your EteSync server; you can restrict it further with `IPAddressDeny=`
+and `IPAddressAllow=` (localhost, your DNS server and your EteSync server).
 
 ### Is there a race at startup?
-Yes as systemd thinks that the service is ready before it has opened its socket.
-This will be fixed by using a systemd socket unit.
+Yes, systemd considers the service ready before it has opened its socket. etesync-dav starts in
+well under a second, so in practice this rarely matters.
 
 ### What about stopping evil code from bitcoin mining?
-Perhaps CPUQuota should be reduced but this would slow down startup.
+Reduce `CPUQuota`: etesync-dav needs very little CPU (the initial sync of a large account is the
+heaviest part).
 
-### Are the pip modules downloaded after every reboot?
-No they are cached and should be automatically cleaned.
+### Is etesync-dav downloaded after every reboot?
+No, the wheel is cached by pip.
 
-### Why is `MemoryDenyWriteExecute` not set?
-It causes SSL verification to fail.
+### Can I use a downloaded binary instead of PyPI?
+Yes: drop the `pip3` line and point `ExecStart` at the binary (e.g. `/usr/local/bin/etesync-dav`).
 
 ### Is the etesync cache lost on reboot?
-No, howvever if your /var/cache is not on an encrypted disk, considering using
+No, however if your /var/cache is not on an encrypted disk, considering using
 `sudo systemctl edit etesync-dav@`
 to move the cache to /run (which is kept in memory).
 by adding `Environment=ETESYNC_DATA_DIR=%t/%N/data` with `sudo systemctl edit etesync-dav@`
@@ -79,14 +76,14 @@ sudo chown $USER ~/.local/share/etesync-dav/*
 so that the unit can copy the credentials into the volatile cache after each restart.
 
 ### What version of systemd does the unit work with?
-Systemd is a moving target, at the moment this unit is tested with 245, more recent version should work as well
+Systemd is a moving target, the unit needs 235 or newer (for `CacheDirectory=`)
 
 ### Why install etesync-dav in /tmp rather than the run directory?
-The `/run` filesystem is mounted `noexec` and `pip3` `.so` libraries cannot be used when they are
-on a filesystem mounted `noexec`.
+The `/run` filesystem is mounted `noexec`, so the binary pip installs could not be executed from
+there.
 
 ### Can I increase the logging?
-Yes, use `sudo systemctl edit etesync-dav@` to add `Environment=EYESYNC_DAV_ARGS=--debug` in the `[Service]` section.
+Yes, use `sudo systemctl edit etesync-dav@` to add `Environment=EXTRA_ARGS=--debug` in the `[Service]` section.
 
 ### Can I stop the messages from `pip3`?
 Yes, use `sudo systemctl edit etesync-dav@` to add `Environment=PIP_ARGS=--quiet` in the `[Service]` section.
