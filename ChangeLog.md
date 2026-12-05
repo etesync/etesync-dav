@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+* Security: the web UI "remove account" action only removes the logged-in account. Previously any logged-in user could remove any other account on the same etesync-dav instance.
+* Security: credentials, stored sessions, the local cache database and the TLS private key are now created owner-only (0600), and existing files are tightened on startup. Previously they were created with the default umask (often world-readable; the default data directory itself was already 0700).
+* Security: DAV passwords are generated with a cryptographically secure RNG (`secrets`).
+* Security: web UI hardening: SameSite=Lax session cookie, X-Frame-Options/CSP frame-ancestors (anti-clickjacking), X-Content-Type-Options.
 * Move packaging to `pyproject.toml` (hatchling) and manage the project with uv (`uv.lock`)
 * Replace setup.py, requirements files, flake8 and mypy configs with uv, ruff and ty
 * The `etesync-dav` command is now a proper console-script entry point (`etesync_dav.cli:main`); `python -m etesync_dav` also works

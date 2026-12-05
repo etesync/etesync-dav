@@ -160,6 +160,10 @@ def serve(argv: list[str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Everything etesync-dav writes (credentials, stored sessions, the local cache database, the
+    # TLS private key) is private to the user: create files owner-only regardless of the umask.
+    os.umask(0o077)
+
     if argv is None:
         argv = sys.argv[1:]
 

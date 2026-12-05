@@ -14,17 +14,27 @@
 
 import hashlib
 import os
-import random
+import secrets
 import string
 import time
 
 import etebase as Etebase
 import etesync as api
 
-from etesync_dav.config import CREDS_FILE, DATA_DIR, ETESYNC_URL, HTPASSWD_FILE, LEGACY_CONFIG_DIR, LEGACY_ETESYNC_URL
+from etesync_dav.config import (
+    CREDS_FILE,
+    DATA_DIR,
+    DATABASE_FILE,
+    ETEBASE_DATABASE_FILE,
+    ETESYNC_URL,
+    HTPASSWD_FILE,
+    LEGACY_CONFIG_DIR,
+    LEGACY_ETESYNC_URL,
+    SSL_KEY_FILE,
+)
 
 from . import local_cache
-from .radicale.creds import Credentials
+from .radicale.creds import Credentials, open_private, restrict_permissions
 from .radicale.etesync_cache import etesync_for_user
 
 
@@ -41,7 +51,7 @@ class Htpasswd:
             self.content = {}
 
     def save(self):
-        with open(self.filename, "w") as f:
+        with open_private(self.filename) as f:
             for name, password in self.content.items():
                 print(f"{name}:{password}", file=f)
 
@@ -76,9 +86,16 @@ class Manager:
             # Create a missing htpasswd file if missing
             self.htpasswd.save()
 
+        # Files written by older versions were created with the default umask (often world-readable).
+        private_files = [htpasswd_file, creds_file, SSL_KEY_FILE]
+        for db in (ETEBASE_DATABASE_FILE, DATABASE_FILE):
+            private_files += [db, db + "-wal", db + "-shm"]
+        for filename in private_files:
+            restrict_permissions(filename)
+
     def _generate_pasword(self):
         return "".join(
-            [random.choice(string.ascii_uppercase + string.ascii_lowercase + string.digits) for i in range(16)]
+            [secrets.choice(string.ascii_uppercase + string.ascii_lowercase + string.digits) for i in range(16)]
         )
 
     def validate_username(self, username):

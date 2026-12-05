@@ -19,6 +19,21 @@ import os
 from etesync_dav.config import LEGACY_ETESYNC_URL
 
 
+def open_private(filename):
+    """Open `filename` for writing, readable and writable by the owner only (0600)."""
+    fd = os.open(filename, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    restrict_permissions(filename)
+    return os.fdopen(fd, "w")
+
+
+def restrict_permissions(filename):
+    """Make an existing credentials file owner-only (no-op if missing or unsupported)."""
+    try:
+        os.chmod(filename, 0o600)
+    except (FileNotFoundError, NotImplementedError, PermissionError):
+        pass
+
+
 class Credentials:
     def __init__(self, filename):
         self.filename = filename
@@ -35,7 +50,7 @@ class Credentials:
             self.last_mtime = mtime
 
     def save(self):
-        with open(self.filename, "w") as f:
+        with open_private(self.filename) as f:
             json.dump(self.content, f)
 
     def get_server_url(self, username):

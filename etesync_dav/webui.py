@@ -18,7 +18,7 @@ from functools import wraps
 from urllib.parse import urljoin
 
 import etesync as api
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, abort, redirect, render_template, request, session, url_for
 from flask_wtf import FlaskForm
 from flask_wtf.csrf import CSRFProtect
 from wtforms import PasswordField, StringField, URLField
@@ -63,7 +63,17 @@ app.route = prefix_route(app.route, "/.web")
 app.config["TRUSTED_HOSTS"] = LISTEN_ADDRESS
 
 app.secret_key = os.urandom(32)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 CSRFProtect(app)
+
+
+@app.after_request
+def set_security_headers(response):
+    # The management UI must never be framed by other sites (clickjacking of e.g. "remove account").
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.context_processor
@@ -264,7 +274,12 @@ def add_user_legacy():
 def remove_user():
     form = UsernameForm(request.form)
     if form.validate_on_submit():
+        # Only the logged-in account may be removed: the username comes from the form, so without
+        # this check any logged-in user could remove any other account on this instance.
+        if form.username.data != session["username"]:
+            abort(403)
         manager.delete(form.username.data)
+        logout_user()
 
     return redirect(url_for("account_list"))
 
