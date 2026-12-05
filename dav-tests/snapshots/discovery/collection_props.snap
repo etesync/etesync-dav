@@ -1,0 +1,191 @@
+PROPFIND /<user>/<col:My Calendar>/
+status: 207
+content-type: text/xml;charset=utf-8
+dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}current-user-principal
+          {DAV:}href: /<user>/
+        {DAV:}current-user-privilege-set
+          {DAV:}privilege
+            {DAV:}all
+          {DAV:}privilege
+            {DAV:}read
+          {DAV:}privilege
+            {DAV:}write
+          {DAV:}privilege
+            {DAV:}write-content
+          {DAV:}privilege
+            {DAV:}write-properties
+        {DAV:}displayname: My Calendar
+        {DAV:}owner
+          {DAV:}href: /<user>/
+        {DAV:}resourcetype
+          {DAV:}collection
+          {urn:ietf:params:xml:ns:caldav}calendar
+        {DAV:}supported-report-set
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}expand-property
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-property-search
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-search-property-set
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}sync-collection
+          {DAV:}supported-report
+            {DAV:}report
+              {urn:ietf:params:xml:ns:caldav}calendar-multiget
+          {DAV:}supported-report
+            {DAV:}report
+              {urn:ietf:params:xml:ns:caldav}calendar-query
+        {DAV:}sync-token
+        {http://calendarserver.org/ns/}getctag: <etag>
+        {urn:ietf:params:xml:ns:caldav}supported-calendar-component-set
+          {urn:ietf:params:xml:ns:caldav}comp [name="VEVENT"]
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}principal-URL
+        {http://apple.com/ns/ical/}calendar-color
+        {urn:ietf:params:xml:ns:caldav}calendar-description
+        {urn:ietf:params:xml:ns:caldav}calendar-home-set
+        {urn:ietf:params:xml:ns:caldav}calendar-user-address-set
+        {urn:ietf:params:xml:ns:carddav}addressbook-description
+        {urn:ietf:params:xml:ns:carddav}addressbook-home-set
+      {DAV:}status: HTTP/1.1 404 Not Found
+    {DAV:}href: /<user>/<col:My Calendar>/
+
+PROPFIND /<user>/<col:My Tasks>/
+status: 207
+content-type: text/xml;charset=utf-8
+dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}current-user-principal
+          {DAV:}href: /<user>/
+        {DAV:}current-user-privilege-set
+          {DAV:}privilege
+            {DAV:}all
+          {DAV:}privilege
+            {DAV:}read
+          {DAV:}privilege
+            {DAV:}write
+          {DAV:}privilege
+            {DAV:}write-content
+          {DAV:}privilege
+            {DAV:}write-properties
+        {DAV:}displayname: My Tasks
+        {DAV:}owner
+          {DAV:}href: /<user>/
+        {DAV:}resourcetype
+          {DAV:}collection
+          {urn:ietf:params:xml:ns:caldav}calendar
+        {DAV:}supported-report-set
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}expand-property
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-property-search
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-search-property-set
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}sync-collection
+          {DAV:}supported-report
+            {DAV:}report
+              {urn:ietf:params:xml:ns:caldav}calendar-multiget
+          {DAV:}supported-report
+            {DAV:}report
+              {urn:ietf:params:xml:ns:caldav}calendar-query
+        {DAV:}sync-token
+        {http://calendarserver.org/ns/}getctag: <etag>
+        {urn:ietf:params:xml:ns:caldav}supported-calendar-component-set
+          {urn:ietf:params:xml:ns:caldav}comp [name="VTODO"]
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}principal-URL
+        {http://apple.com/ns/ical/}calendar-color
+        {urn:ietf:params:xml:ns:caldav}calendar-description
+        {urn:ietf:params:xml:ns:caldav}calendar-home-set
+        {urn:ietf:params:xml:ns:caldav}calendar-user-address-set
+        {urn:ietf:params:xml:ns:carddav}addressbook-description
+        {urn:ietf:params:xml:ns:carddav}addressbook-home-set
+      {DAV:}status: HTTP/1.1 404 Not Found
+    {DAV:}href: /<user>/<col:My Tasks>/
+
+PROPFIND /<user>/<col:My Contacts>/
+status: 207
+content-type: text/xml;charset=utf-8
+dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}current-user-principal
+          {DAV:}href: /<user>/
+        {DAV:}current-user-privilege-set
+          {DAV:}privilege
+            {DAV:}all
+          {DAV:}privilege
+            {DAV:}read
+          {DAV:}privilege
+            {DAV:}write
+          {DAV:}privilege
+            {DAV:}write-content
+          {DAV:}privilege
+            {DAV:}write-properties
+        {DAV:}displayname: My Contacts
+        {DAV:}owner
+          {DAV:}href: /<user>/
+        {DAV:}resourcetype
+          {DAV:}collection
+          {urn:ietf:params:xml:ns:carddav}addressbook
+        {DAV:}supported-report-set
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}expand-property
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-property-search
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-search-property-set
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}sync-collection
+          {DAV:}supported-report
+            {DAV:}report
+              {urn:ietf:params:xml:ns:carddav}addressbook-multiget
+          {DAV:}supported-report
+            {DAV:}report
+              {urn:ietf:params:xml:ns:carddav}addressbook-query
+        {DAV:}sync-token
+        {http://calendarserver.org/ns/}getctag: <etag>
+        {urn:ietf:params:xml:ns:caldav}supported-calendar-component-set
+          {urn:ietf:params:xml:ns:caldav}comp [name="none"]
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}principal-URL
+        {http://apple.com/ns/ical/}calendar-color
+        {urn:ietf:params:xml:ns:caldav}calendar-description
+        {urn:ietf:params:xml:ns:caldav}calendar-home-set
+        {urn:ietf:params:xml:ns:caldav}calendar-user-address-set
+        {urn:ietf:params:xml:ns:carddav}addressbook-description
+        {urn:ietf:params:xml:ns:carddav}addressbook-home-set
+      {DAV:}status: HTTP/1.1 404 Not Found
+    {DAV:}href: /<user>/<col:My Contacts>/

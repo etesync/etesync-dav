@@ -1,0 +1,5 @@
+OPTIONS /
+status: 200
+dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+allow: DELETE, GET, HEAD, MKCALENDAR, MKCOL, MOVE, OPTIONS, POST, PROPFIND, PROPPATCH, PUT, REPORT
+---

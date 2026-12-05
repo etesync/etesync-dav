@@ -16,3 +16,6 @@ Session.vim
 __pycache__
 *.egg-info
 .*.swp
+
+# DAV test suite environments (dav-tests/scripts/setup-test-env.sh)
+/.test-env
