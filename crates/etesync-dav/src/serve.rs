@@ -103,21 +103,44 @@ impl etesync_dav_webui::Backend for WebBackend {
         server_url: Option<String>,
     ) -> Result<String, String> {
         let (a, u, p) = (self.accounts.clone(), user.to_owned(), password.to_owned());
-        tokio::task::spawn_blocking(move || {
+        let dav_password = tokio::task::spawn_blocking(move || {
             a.add(&u, &p, server_url.as_deref())
                 .map_err(|e| e.to_string())
         })
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())??;
+        // Fetch the account's data right away, before clients ask for it.
+        self.store.start(user);
+        Ok(dav_password)
     }
     async fn remove_user(&self, user: &str) -> Result<(), String> {
+        self.store.stop(user);
         let (a, u) = (self.accounts.clone(), user.to_owned());
         tokio::task::spawn_blocking(move || a.delete(&u).map_err(|e| e.to_string()))
             .await
             .map_err(|e| e.to_string())?
     }
-    async fn collections(&self, user: &str) -> Vec<(String, String, String)> {
+    async fn sync_status(&self, user: &str) -> etesync_dav_webui::SyncStatus {
+        match self.store.sync_status(user) {
+            Ok((synced_once, pending, error)) => etesync_dav_webui::SyncStatus {
+                synced_once,
+                syncing_collections: pending.len(),
+                error,
+            },
+            Err(e) => etesync_dav_webui::SyncStatus {
+                synced_once: true,
+                syncing_collections: 0,
+                error: Some(e.to_string()),
+            },
+        }
+    }
+    async fn collections(&self, user: &str) -> Vec<etesync_dav_webui::CollectionEntry> {
         let _ = self.store.sync_now(user).await;
+        // Don't make the page wait for the first sync: it shows that it's in progress.
+        if !self.store.has_collection_list(user) {
+            return Vec::new();
+        }
+        let syncing = self.store.syncing_collections(user).unwrap_or_default();
         let mut cols = self.store.collections(user).await.unwrap_or_default();
         let order = |k: etesync_dav_protocol::store::CollectionKind| match k {
             etesync_dav_protocol::store::CollectionKind::Calendar => 0,
@@ -132,11 +155,12 @@ impl etesync_dav_webui::Backend for WebBackend {
                     etesync_dav_protocol::store::CollectionKind::Tasks => "Tasks",
                     etesync_dav_protocol::store::CollectionKind::AddressBook => "Address Books",
                 };
-                (
-                    label.to_owned(),
-                    c.displayname.unwrap_or_else(|| c.id.clone()),
-                    c.id,
-                )
+                etesync_dav_webui::CollectionEntry {
+                    label: label.to_owned(),
+                    name: c.displayname.unwrap_or_else(|| c.id.clone()),
+                    syncing: syncing.contains(&c.id),
+                    id: c.id,
+                }
             })
             .collect()
     }
@@ -183,6 +207,9 @@ async fn serve() -> Result<()> {
     let first_run = !paths.data_dir.exists();
     let accounts = Arc::new(Accounts::open(paths.clone())?);
     let store = Arc::new(EtebaseStore::new(accounts.clone(), SyncTiming::from_env())?);
+    for user in accounts.list().unwrap_or_default() {
+        store.start(&user);
+    }
     let dav = Arc::new(Dav::new(store.clone(), DavConfig::default()));
     let control = Arc::new(Control {
         restart: Notify::new(),

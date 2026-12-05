@@ -143,6 +143,13 @@ fn store_error(e: StoreError) -> Resp {
             tracing::warn!("bad request: {m}");
             bad_request()
         }
+        StoreError::Unavailable {
+            message,
+            retry_after,
+        } => {
+            tracing::info!("503: {message}");
+            Resp::text(503, &message).header("Retry-After", &retry_after.to_string())
+        }
         StoreError::Internal(e) => {
             tracing::error!("storage error: {e}");
             internal_error()

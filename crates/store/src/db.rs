@@ -29,6 +29,8 @@ pub struct ColRow {
     pub col_type: String,
     pub cache: Vec<u8>,
     pub items_stoken: Option<String>,
+    /// All items were fetched at least once.
+    pub pulled: bool,
     pub dirty: bool,
     pub is_new: bool,
     pub deleted: bool,
@@ -72,6 +74,8 @@ CREATE TABLE IF NOT EXISTS collections (
     col_type TEXT NOT NULL,
     cache BLOB NOT NULL,
     items_stoken TEXT,
+    -- Every item was fetched at least once (until then, the collection is still syncing).
+    pulled INTEGER NOT NULL DEFAULT 0,
     dirty INTEGER NOT NULL DEFAULT 0,
     is_new INTEGER NOT NULL DEFAULT 0,
     deleted INTEGER NOT NULL DEFAULT 0,
@@ -119,6 +123,7 @@ fn col_from_row(r: &rusqlite::Row) -> rusqlite::Result<ColRow> {
         col_type: r.get("col_type")?,
         cache: r.get("cache")?,
         items_stoken: r.get("items_stoken")?,
+        pulled: r.get("pulled")?,
         dirty: r.get("dirty")?,
         is_new: r.get("is_new")?,
         deleted: r.get("deleted")?,
@@ -148,6 +153,22 @@ fn item_from_row(r: &rusqlite::Row) -> rusqlite::Result<ItemRow> {
     })
 }
 
+/// Bring databases created by earlier builds up to date.
+fn upgrade_schema(conn: &Connection) -> Result<()> {
+    let has_pulled: bool = conn.query_row(
+        "SELECT COUNT(*) FROM pragma_table_info('collections') WHERE name = 'pulled'",
+        [],
+        |r| r.get::<_, i64>(0).map(|n| n > 0),
+    )?;
+    if !has_pulled {
+        conn.execute_batch(
+            "ALTER TABLE collections ADD COLUMN pulled INTEGER NOT NULL DEFAULT 0;
+             UPDATE collections SET pulled = 1 WHERE items_stoken IS NOT NULL OR is_new = 1;",
+        )?;
+    }
+    Ok(())
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
@@ -160,6 +181,7 @@ impl Db {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(SCHEMA)?;
+        upgrade_schema(&conn)?;
         conn.execute(
             "INSERT OR IGNORE INTO meta (key, value) VALUES ('schema_version', ?1)",
             [SCHEMA_VERSION],
@@ -351,7 +373,7 @@ impl Db {
     ) -> Result<()> {
         self.write(|tx| {
             tx.execute(
-                "INSERT INTO collections (user_id, uid, dav_id, col_type, cache, dirty, is_new, extra_props, mtime) VALUES (?1, ?2, ?3, ?4, ?5, 1, 1, ?6, ?7)",
+                "INSERT INTO collections (user_id, uid, dav_id, col_type, cache, dirty, is_new, pulled, extra_props, mtime) VALUES (?1, ?2, ?3, ?4, ?5, 1, 1, 1, ?6, ?7)",
                 params![user_id, uid, dav_id, col_type, cache, serde_json::to_string(extra).unwrap_or_default(), now_ms()],
             )?;
             Ok(())
@@ -404,11 +426,12 @@ impl Db {
         })
     }
 
-    pub fn set_items_stoken(&self, id: i64, stoken: Option<&str>) -> Result<()> {
+    /// Record how far the items were fetched; `done` once the last page was fetched.
+    pub fn set_items_stoken(&self, id: i64, stoken: Option<&str>, done: bool) -> Result<()> {
         self.write(|tx| {
             tx.execute(
-                "UPDATE collections SET items_stoken = ?2 WHERE id = ?1",
-                params![id, stoken],
+                "UPDATE collections SET items_stoken = ?2, pulled = (pulled OR ?3) WHERE id = ?1",
+                params![id, stoken, done],
             )
             .map(|_| ())
         })

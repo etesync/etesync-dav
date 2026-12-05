@@ -15,8 +15,9 @@ use crate::db::Db;
 use crate::sync::extension;
 use crate::worker::EbCtx;
 
-/// `collectionentity`: id, uid, eb_col (etebase cache), deleted, local_stoken.
-type LegacyCollectionRow = (i64, String, Vec<u8>, bool, Option<String>);
+/// `collectionentity`: id, uid, eb_col (etebase cache), deleted, local_stoken (how far the items
+/// were fetched, saved per page), stoken (the collection's latest, from the collection list).
+type LegacyCollectionRow = (i64, String, Vec<u8>, bool, Option<String>, Option<String>);
 /// `itementity` joined with `hrefmapper`: uid, eb_item, new, dirty, deleted, href.
 type LegacyItemRow = (String, Vec<u8>, bool, bool, bool, Option<String>);
 
@@ -43,15 +44,22 @@ pub fn import_legacy(ctx: &mut EbCtx, db: &Db, user_id: i64, legacy_db: &Path) -
         .account
         .collection_manager()
         .map_err(|e| anyhow!("{e}"))?;
-    let mut cols = legacy.prepare("SELECT id, uid, eb_col, deleted, local_stoken FROM collectionentity WHERE local_user_id = ?1")?;
+    let mut cols = legacy.prepare("SELECT id, uid, eb_col, deleted, local_stoken, stoken FROM collectionentity WHERE local_user_id = ?1")?;
     let cols: Vec<LegacyCollectionRow> = cols
         .query_map([legacy_user], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
         })?
         .collect::<rusqlite::Result<_>>()?;
     let mut imported_cols = 0;
     let mut imported_items = 0;
-    for (legacy_col_id, uid, blob, deleted, local_stoken) in cols {
+    for (legacy_col_id, uid, blob, deleted, local_stoken, legacy_col_stoken) in cols {
         let col = match col_mgr.cache_load(&blob) {
             Ok(c) => c,
             Err(e) => {
@@ -126,14 +134,15 @@ pub fn import_legacy(ctx: &mut EbCtx, db: &Db, user_id: i64, legacy_db: &Path) -
         }
         // Continue syncing items from where legacy left off, unless something couldn't be
         // imported (then do a full fetch; existing items are matched by their etebase uid).
-        db.set_items_stoken(
-            row.id,
-            if complete {
-                local_stoken.as_deref()
-            } else {
-                None
-            },
-        )?;
+        // Legacy saved its items stoken after every page: it had everything only when it caught up
+        // with the collection's stoken.
+        let resume = if complete {
+            local_stoken.as_deref()
+        } else {
+            None
+        };
+        let caught_up = resume.is_some() && local_stoken == legacy_col_stoken;
+        db.set_items_stoken(row.id, resume, caught_up)?;
     }
     if imported_cols > 0 {
         db.set_user_col_stoken(user_id, col_stoken.as_deref())?;

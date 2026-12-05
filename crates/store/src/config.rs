@@ -166,6 +166,9 @@ pub struct SyncTiming {
     pub minimum: Duration,
     /// How long a request waits for a sync before serving cached data.
     pub request_wait: Duration,
+    /// How long a request waits for an account's first collection list (right after it was
+    /// added) before answering 503.
+    pub initial_wait: Duration,
 }
 
 impl Default for SyncTiming {
@@ -174,6 +177,7 @@ impl Default for SyncTiming {
             interval: Duration::from_secs(15 * 60),
             minimum: Duration::from_secs(30),
             request_wait: Duration::from_secs(5),
+            initial_wait: Duration::from_secs(30),
         }
     }
 }
@@ -187,6 +191,13 @@ impl SyncTiming {
             if let Some(secs) = std::env::var(var).ok().and_then(|v| v.parse::<f64>().ok()) {
                 t.minimum = Duration::from_secs_f64(secs.max(0.0));
             }
+        }
+        // For the test suite only.
+        if let Some(secs) = std::env::var("ETESYNC_TEST_INITIAL_WAIT")
+            .ok()
+            .and_then(|v| v.parse::<f64>().ok())
+        {
+            t.initial_wait = Duration::from_secs_f64(secs.max(0.0));
         }
         t
     }

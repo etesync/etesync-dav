@@ -127,6 +127,10 @@ pub enum StoreError {
     InvalidSyncToken,
     #[error("bad request: {0}")]
     BadRequest(String),
+    /// Temporarily unavailable (e.g. still being fetched for the first time): retry after the
+    /// given number of seconds.
+    #[error("temporarily unavailable: {message}")]
+    Unavailable { message: String, retry_after: u64 },
     #[error(transparent)]
     Internal(#[from] anyhow_like::Error),
 }

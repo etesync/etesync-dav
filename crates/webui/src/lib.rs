@@ -38,8 +38,10 @@ pub trait Backend: Send + Sync + 'static {
         server_url: Option<String>,
     ) -> Result<String, String>;
     async fn remove_user(&self, user: &str) -> Result<(), String>;
-    /// (type label, display name, collection id) for the user's collections, freshly synced.
-    async fn collections(&self, user: &str) -> Vec<(String, String, String)>;
+    /// The user's collections, freshly synced.
+    async fn collections(&self, user: &str) -> Vec<CollectionEntry>;
+    /// Where the user's sync stands.
+    async fn sync_status(&self, user: &str) -> SyncStatus;
     fn has_ssl(&self) -> bool;
     /// macOS/Windows clients need TLS: show the "Setup SSL" button when it isn't set up.
     fn needs_ssl(&self) -> bool;
@@ -47,6 +49,36 @@ pub trait Backend: Send + Sync + 'static {
     async fn certgen(&self) -> Result<(), String>;
     /// Exit the process (shortly, after the response went out).
     fn shutdown(&self);
+}
+
+/// A collection, as listed in the web UI.
+#[derive(Clone, Debug)]
+pub struct CollectionEntry {
+    /// The type, as a heading ("Calendars", ...).
+    pub label: String,
+    pub name: String,
+    /// The DAV id (last path segment).
+    pub id: String,
+    /// Still being fetched for the first time.
+    pub syncing: bool,
+}
+
+/// Where a user's sync stands.
+#[derive(Clone, Debug, Default)]
+pub struct SyncStatus {
+    /// A sync finished (successfully or not) since startup.
+    pub synced_once: bool,
+    /// Collections still being fetched for the first time.
+    pub syncing_collections: usize,
+    /// The error of the last sync, if it failed.
+    pub error: Option<String>,
+}
+
+impl SyncStatus {
+    /// The account's data isn't fully there yet.
+    pub fn initial_sync(&self) -> bool {
+        (!self.synced_once && self.error.is_none()) || self.syncing_collections > 0
+    }
 }
 
 /// Web UI configuration.
@@ -122,6 +154,7 @@ fn templates() -> Environment<'static> {
     let mut env = Environment::new();
     for (name, src) in [
         ("base.html", include_str!("../templates/base.html")),
+        ("icons.html", include_str!("../templates/icons.html")),
         ("index.html", include_str!("../templates/index.html")),
         (
             "user_index.html",
@@ -246,12 +279,16 @@ fn render(state: &AppState, name: &str, ctx: minijinja::Value) -> Response {
 }
 
 fn urls(user: Option<&str>) -> minijinja::Value {
+    // Our own paths: escaped by hand, keeping `/` (minijinja escapes it as `&#x2f;`).
+    let safe = |p: &str| minijinja::Value::from_safe_string(escape_keep_slash(p));
     context! {
-        shutdown => "/.web/shutdown/",
-        logout => "/.web/logout/",
-        certgen => "/.web/certgen/",
-        add_user => "/.web/add/",
-        user_index => user.map(|u| format!("/.web/user/{}", u)).unwrap_or_default(),
+        shutdown => safe("/.web/shutdown/"),
+        logout => safe("/.web/logout/"),
+        certgen => safe("/.web/certgen/"),
+        add_user => safe("/.web/add/"),
+        user_index => safe(&user.map(|u| format!("/.web/user/{u}")).unwrap_or_default()),
+        home => safe("/.web/"),
+        remove_user => safe("/.web/remove_user/"),
     }
 }
 
@@ -316,13 +353,15 @@ async fn account_list(
         .get(header::HOST)
         .and_then(|h| h.to_str().ok())
         .unwrap_or("localhost:37358");
+    let status = state.backend.sync_status(&user).await;
     let page = render(
         &state,
         "index.html",
         context! {
             version => &state.config.version, csrf => &session.csrf, logged_in_user => &user, urls => urls(Some(&user)),
             username => &user, password => password, osx_ssl_warning => state.backend.needs_ssl(),
-            server_url_example => format!("{scheme}://{host}/{user}/"),
+            server_url => format!("{scheme}://{host}/{user}/"),
+            initial_sync => status.initial_sync(), sync_error => status.error,
         },
     );
     (jar, page).into_response()
@@ -341,22 +380,24 @@ async fn user_index(
         return (jar, Redirect::to(&format!("/.web/user/{me}"))).into_response();
     }
     let mut grouped: Vec<(String, Vec<minijinja::Value>)> = Vec::new();
-    for (label, name, uid) in state.backend.collections(&me).await {
+    let collections = state.backend.collections(&me).await;
+    let status = state.backend.sync_status(&me).await;
+    for c in collections {
         let href = minijinja::Value::from_safe_string(escape_keep_slash(&format!(
             "{}{}/{}/",
-            state.config.dav_base_url, me, uid
+            state.config.dav_base_url, me, c.id
         )));
-        let entry = context! { name => name, uid => uid, href => href };
-        match grouped.iter_mut().find(|(l, _)| *l == label) {
+        let entry = context! { name => c.name, uid => c.id, href => href, syncing => c.syncing };
+        match grouped.iter_mut().find(|(l, _)| *l == c.label) {
             Some((_, v)) => v.push(entry),
-            None => grouped.push((label, vec![entry])),
+            None => grouped.push((c.label, vec![entry])),
         }
     }
     let base = format!("{}{}/", state.config.dav_base_url, me);
     let page = render(
         &state,
         "user_index.html",
-        context! { version => &state.config.version, csrf => &session.csrf, logged_in_user => &me, urls => urls(Some(&me)), collections => grouped, BASE_URL => base },
+        context! { version => &state.config.version, csrf => &session.csrf, logged_in_user => &me, urls => urls(Some(&me)), collections => grouped, BASE_URL => base, initial_sync => status.initial_sync(), sync_error => status.error },
     );
     (jar, page).into_response()
 }
@@ -537,7 +578,14 @@ async fn add_submit(
             .err()
     };
     match error {
-        None => (jar, Redirect::to("/.web/")).into_response(),
+        // The etebase password was just verified by logging in: log in to the UI too.
+        None => {
+            let new = Session {
+                user: Some(username),
+                csrf: random_token(),
+            };
+            (store_session(jar, &new), Redirect::to("/.web/")).into_response()
+        }
         Some(e) => {
             let page = render(
                 &state,

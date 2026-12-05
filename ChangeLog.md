@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 0.40.0-alpha.1 (Rust rewrite, alpha)
+## Version 0.40.0-alpha.1
 
 **This is an alpha.** etesync-dav has been rewritten from scratch in Rust, and the rewrite is
 completely AI-written and experimental. Please keep a backup of your data directory and report any
@@ -52,7 +52,17 @@ issues. That said, it is a big step up from the Python version:
   them.
 * `REQUESTS_CA_BUNDLE`/`SSL_CERT_FILE` (and `HTTP(S)_PROXY`/`ALL_PROXY`, including SOCKS) are
   honoured when talking to a self-hosted EteSync server.
-* Logging: `-D/--debug` logs every request; `ETESYNC_LOG` and `ETESYNC_LOGFILE`.
+* Right after adding an account, requests wait for its collection list (one quick request), so
+  clients never see an account without calendars and address books; items are served as they
+  arrive, and the web UI shows that the first sync is in progress. Only if the collection list
+  can't be fetched (the server is unreachable on the very first start) clients get "503, retry
+  later".
+* Accounts are synced from startup (and right after being added), not only once a client connects.
+* A cleaner account page: copy buttons for the server URL, username and password, a show-password
+  button, navigation between the account page and the collection list. Adding an account in the
+  web UI logs you in.
+* Logging: every request and every sync (with what it fetched and sent) are logged; `-D/--debug`
+  for more; `ETESYNC_LOG` and `ETESYNC_LOGFILE`.
 
 ### Fixed (all covered by the test suite)
 * Fetching a single item could fail with 500 (Radicale 3.2 `last_modified` assertion).

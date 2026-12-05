@@ -31,8 +31,22 @@ pub fn extension(col_type: &str) -> &'static str {
     }
 }
 
+/// What a sync did (for the log).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct SyncStats {
+    /// Items uploaded.
+    pub pushed: usize,
+    /// Items received (new, changed or deleted on the server).
+    pub pulled: usize,
+}
+
 /// Run a full sync, refreshing the auth token once if the server rejects it.
-pub fn sync(ctx: &mut EbCtx, db: &Db, user_id: i64, legacy_db: &std::path::Path) -> Result<()> {
+pub fn sync(
+    ctx: &mut EbCtx,
+    db: &Db,
+    user_id: i64,
+    legacy_db: &std::path::Path,
+) -> Result<SyncStats> {
     if !db.user_migrated(user_id)? {
         if let Err(e) = crate::migrate::import_legacy(ctx, db, user_id, legacy_db) {
             tracing::warn!(
@@ -51,7 +65,8 @@ pub fn sync(ctx: &mut EbCtx, db: &Db, user_id: i64, legacy_db: &std::path::Path)
     }
 }
 
-fn sync_once(ctx: &mut EbCtx, db: &Db, user_id: i64) -> Result<()> {
+fn sync_once(ctx: &mut EbCtx, db: &Db, user_id: i64) -> Result<SyncStats> {
+    let mut stats = SyncStats::default();
     push_collections(ctx, db, user_id)?;
     pull_collections(ctx, db, user_id)?;
     for col in db
@@ -59,20 +74,18 @@ fn sync_once(ctx: &mut EbCtx, db: &Db, user_id: i64) -> Result<()> {
         .into_iter()
         .filter(|c| !c.deleted && !c.is_new)
     {
-        if let Err(e) = push_items(ctx, db, col.id) {
-            if is_unauthorized(&e) {
-                return Err(e);
-            }
-            tracing::warn!("pushing changes of collection {} failed: {e:#}", col.uid);
+        match push_items(ctx, db, col.id) {
+            Ok(n) => stats.pushed += n,
+            Err(e) if is_unauthorized(&e) => return Err(e),
+            Err(e) => tracing::warn!("pushing changes of collection {} failed: {e:#}", col.uid),
         }
-        if let Err(e) = pull_items(ctx, db, col.id) {
-            if is_unauthorized(&e) {
-                return Err(e);
-            }
-            tracing::warn!("pulling collection {} failed: {e:#}", col.uid);
+        match pull_items(ctx, db, col.id) {
+            Ok(n) => stats.pulled += n,
+            Err(e) if is_unauthorized(&e) => return Err(e),
+            Err(e) => tracing::warn!("pulling collection {} failed: {e:#}", col.uid),
         }
     }
-    Ok(())
+    Ok(stats)
 }
 
 fn push_collections(ctx: &mut EbCtx, db: &Db, user_id: i64) -> Result<()> {
@@ -129,20 +142,21 @@ fn pull_collections(ctx: &mut EbCtx, db: &Db, user_id: i64) -> Result<()> {
     Ok(())
 }
 
-fn push_items(ctx: &mut EbCtx, db: &Db, collection_id: i64) -> Result<()> {
+fn push_items(ctx: &mut EbCtx, db: &Db, collection_id: i64) -> Result<usize> {
     let Some(col_row) = db.collection(collection_id)? else {
-        return Ok(());
+        return Ok(0);
     };
     let dirty = db.dirty_items(collection_id)?;
     if dirty.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
     let col_mgr = ctx.account.collection_manager().map_err(eb)?;
     let col = col_mgr.cache_load(&col_row.cache).map_err(eb)?;
     if col.access_level() == CollectionAccessLevel::ReadOnly {
-        return Ok(());
+        return Ok(0);
     }
     let item_mgr = col_mgr.item_manager(&col).map_err(eb)?;
+    let mut pushed = 0;
     for chunk in dirty.chunks(PUSH_CHUNK) {
         let mut to_upload = Vec::new();
         for row in chunk {
@@ -163,22 +177,25 @@ fn push_items(ctx: &mut EbCtx, db: &Db, collection_id: i64) -> Result<()> {
             let cache = item_mgr.cache_save_with_content(item).map_err(eb)?;
             db.mark_item_pushed(row.id, row.local_rev, &cache)?;
         }
+        pushed += to_upload.len();
     }
-    Ok(())
+    Ok(pushed)
 }
 
-fn pull_items(ctx: &mut EbCtx, db: &Db, collection_id: i64) -> Result<()> {
+fn pull_items(ctx: &mut EbCtx, db: &Db, collection_id: i64) -> Result<usize> {
     let Some(col_row) = db.collection(collection_id)? else {
-        return Ok(());
+        return Ok(0);
     };
     let col_mgr = ctx.account.collection_manager().map_err(eb)?;
     let col = col_mgr.cache_load(&col_row.cache).map_err(eb)?;
     let item_mgr = col_mgr.item_manager(&col).map_err(eb)?;
     let ext = extension(&col_row.col_type);
     let mut stoken = col_row.items_stoken.clone();
+    let mut pulled = 0;
     loop {
         let opts = FetchOptions::new().stoken(stoken.as_deref());
         let list = item_mgr.list(Some(&opts)).map_err(eb)?;
+        pulled += list.data().len();
         for item in list.data() {
             let Ok(meta) = item.meta() else { continue };
             // Entries without a name (the object UID) are malformed: skip them, as before.
@@ -197,10 +214,10 @@ fn pull_items(ctx: &mut EbCtx, db: &Db, collection_id: i64) -> Result<()> {
             )?;
         }
         stoken = list.stoken().map(str::to_owned);
-        db.set_items_stoken(collection_id, stoken.as_deref())?;
+        db.set_items_stoken(collection_id, stoken.as_deref(), list.done())?;
         if list.done() {
             break;
         }
     }
-    Ok(())
+    Ok(pulled)
 }

@@ -1,19 +1,46 @@
 {% extends "base.html" %}
+{% import "icons.html" as icons %}
+{% block head %}
+{{ super() }}
+{% if initial_sync %}<meta http-equiv="refresh" content="5">{% endif %}
+{% endblock %}
 
 {% block content %}
+{% if initial_sync %}
+<div class="alert alert-info">
+  Fetching your data from EteSync for the first time&hellip; Collections marked "syncing" will be
+  available to your apps once this finishes (this page refreshes by itself).
+</div>
+{% elif sync_error %}
+<div class="alert alert-warning">
+  The last sync with EteSync failed (it will be retried): {{ sync_error }}
+</div>
+{% endif %}
+
 {% for collection_type, collection_list in collections %}
 <h3>{{ collection_type }}</h3>
-<ul>
+<ul class="collections">
   {% for collection in collection_list %}
-  <li class="d-flex" style="margin-bottom: 1.5rem;">
-    {{ collection.name }}&nbsp;
-    <a href="{{ collection.href }}">[link]</a> <code>{{ collection.href }}</code>
+  <li>
+    <div>
+      <strong>{{ collection.name }}</strong>
+      <a href="{{ collection.href }}">[link]</a>
+      {% if collection.syncing %}<span class="badge">syncing&hellip;</span>{% endif %}
+    </div>
+    <div class="url">
+      <code>{{ collection.href }}</code>
+      <button class="icon-btn" title="Copy address" data-copy="{{ collection.href }}" onclick="copyText(this, this.dataset.copy)">{{ icons.copy() }}</button>
+    </div>
   </li>
   {% endfor %}
 </ul>
 {% else %}
+{% if initial_sync %}
+<p>No collections yet: they will show up here in a moment.</p>
+{% else %}
 <p>
   No collections found. This should not happen, please contact support.
 </p>
+{% endif %}
 {% endfor %}
 {% endblock content %}

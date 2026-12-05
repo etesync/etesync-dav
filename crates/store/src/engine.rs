@@ -27,9 +27,13 @@ struct SyncState {
     running: bool,
     last_sync: Option<Instant>,
     last_error: Option<String>,
+    /// A sync succeeded since startup.
+    succeeded_once: bool,
 }
 
 struct UserEngine {
+    /// Set when the account is removed: the sync loop exits.
+    stopped: Arc<std::sync::atomic::AtomicBool>,
     user_id: i64,
     crypto: Worker,
     trigger: Arc<Notify>,
@@ -133,7 +137,9 @@ impl EtebaseStore {
     /// The engine for a user, starting it (and its background sync) on first use.
     fn engine(&self, user: &str) -> StoreResult<Arc<UserEngine>> {
         let mut users = self.users.lock().unwrap();
-        if let Some(e) = users.get(user) {
+        if let Some(e) = users.get(user)
+            && !e.stopped.load(std::sync::atomic::Ordering::SeqCst)
+        {
             return Ok(e.clone());
         }
         let user_id = self.db.user_id(user).map_err(internal)?;
@@ -141,7 +147,9 @@ impl EtebaseStore {
         let net = Arc::new(Worker::spawn("sync", user, self.accounts.clone()).map_err(internal)?);
         let trigger = Arc::new(Notify::new());
         let (state_tx, state_rx) = watch::channel(SyncState::default());
+        let stopped = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let engine = Arc::new(UserEngine {
+            stopped: stopped.clone(),
             user_id,
             crypto,
             trigger: trigger.clone(),
@@ -154,21 +162,46 @@ impl EtebaseStore {
         let legacy_db = self.accounts.paths().legacy_cache_db.clone();
         let interval = self.timing.interval;
         let username = user.to_owned();
+        let accounts = self.accounts.clone();
         tokio::spawn(async move {
             loop {
+                // The account was removed (from the web UI, or `manage del` meanwhile).
+                let removed = {
+                    let (a, u) = (accounts.clone(), username.clone());
+                    !tokio::task::spawn_blocking(move || a.exists(&u).unwrap_or(true))
+                        .await
+                        .unwrap_or(true)
+                };
+                if removed || stopped.load(std::sync::atomic::Ordering::SeqCst) {
+                    stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+                    tracing::info!("stopped syncing {username} (account removed)");
+                    return;
+                }
                 let db = db.clone();
                 let legacy_db = legacy_db.clone();
                 state_tx.send_modify(|s| s.running = true);
+                tracing::info!("sync of {username} started");
+                let started = Instant::now();
                 let result = net
                     .run(move |ctx| crate::sync::sync(ctx, &db, user_id, &legacy_db))
                     .await;
-                if let Err(e) = &result {
-                    tracing::warn!("sync of {username} failed: {e:#}");
+                match &result {
+                    Ok(stats) => tracing::info!(
+                        "sync of {username} finished in {:.2}s: {} item(s) received, {} sent",
+                        started.elapsed().as_secs_f64(),
+                        stats.pulled,
+                        stats.pushed
+                    ),
+                    Err(e) => tracing::warn!(
+                        "sync of {username} failed after {:.2}s (retrying later): {e:#}",
+                        started.elapsed().as_secs_f64()
+                    ),
                 }
                 state_tx.send_modify(|s| {
                     s.running = false;
                     s.generation += 1;
                     s.last_sync = Some(Instant::now());
+                    s.succeeded_once |= result.is_ok();
                     s.last_error = result.err().map(|e| e.to_string());
                 });
                 tokio::select! {
@@ -178,6 +211,31 @@ impl EtebaseStore {
             }
         });
         Ok(engine)
+    }
+
+    /// Start a user's background sync now (at startup and when an account is added), rather than
+    /// on their first request, so their data is there when clients come.
+    pub fn start(&self, user: &str) {
+        if let Err(e) = self.engine(user) {
+            tracing::warn!("can't start syncing {user}: {e}");
+        }
+    }
+
+    /// Stop a removed account's background sync.
+    pub fn stop(&self, user: &str) {
+        if let Some(e) = self.users.lock().unwrap().remove(user) {
+            e.stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+            e.trigger.notify_one();
+        }
+    }
+
+    /// Whether the user's data was synced at least once since startup (or is still being
+    /// fetched for the first time), and the error of the last sync, if it failed.
+    pub fn sync_status(&self, user: &str) -> StoreResult<(bool, Vec<String>, Option<String>)> {
+        let pending = self.syncing_collections(user)?;
+        let eng = self.engine(user)?;
+        let state = eng.state.borrow().clone();
+        Ok((state.generation > 0, pending, state.last_error))
     }
 
     /// Ask for a sync soon (after a local change).
@@ -201,6 +259,68 @@ impl EtebaseStore {
             }
         })
         .await;
+    }
+
+    /// Whether the user's collection list is known: a sync succeeded since startup, or there is
+    /// cached data from before (which keeps being served when the server is unreachable).
+    fn listed(&self, eng: &UserEngine) -> StoreResult<bool> {
+        Ok(eng.state.borrow().succeeded_once
+            || !self
+                .db
+                .collections(eng.user_id)
+                .map_err(internal)?
+                .is_empty())
+    }
+
+    /// Wait (syncing meanwhile) until `check` gives a value. Used for the collection list right
+    /// after an account was added: one quick request, but without it clients would see an
+    /// account without calendars or address books. Only if that takes longer than
+    /// `initial_wait` (the server is unreachable) the answer is "unavailable, retry later".
+    /// Items are never waited for: they are served as they arrive.
+    async fn wait_initial<T>(
+        &self,
+        eng: &UserEngine,
+        check: impl Fn() -> StoreResult<Option<T>>,
+    ) -> StoreResult<T> {
+        let deadline = tokio::time::Instant::now() + self.timing.initial_wait;
+        let mut rx = eng.state.clone();
+        loop {
+            if let Some(v) = check()? {
+                return Ok(v);
+            }
+            if !rx.borrow_and_update().running {
+                eng.trigger.notify_one();
+            }
+            if tokio::time::timeout_at(deadline, rx.changed())
+                .await
+                .is_err()
+            {
+                return Err(StoreError::Unavailable {
+                    message: "etesync-dav couldn't fetch the account's collection list from the EteSync server yet; please retry shortly.".into(),
+                    retry_after: 10,
+                });
+            }
+        }
+    }
+
+    /// Whether the user's collection list is known yet (see `listed`).
+    pub fn has_collection_list(&self, user: &str) -> bool {
+        self.engine(user)
+            .and_then(|eng| self.listed(&eng))
+            .unwrap_or(false)
+    }
+
+    /// The `dav_id`s of a user's collections still being fetched for the first time.
+    pub fn syncing_collections(&self, user: &str) -> StoreResult<Vec<String>> {
+        let eng = self.engine(user)?;
+        Ok(self
+            .db
+            .collections(eng.user_id)
+            .map_err(internal)?
+            .into_iter()
+            .filter(|c| !c.deleted && !c.pulled)
+            .map(|c| c.dav_id)
+            .collect())
     }
 
     fn live_col(&self, eng: &UserEngine, dav_id: &str) -> StoreResult<ColRow> {
@@ -396,6 +516,8 @@ impl Store for EtebaseStore {
 
     async fn collections(&self, user: &str) -> StoreResult<Vec<CollectionInfo>> {
         let eng = self.engine(user)?;
+        self.wait_initial(&eng, || Ok(self.listed(&eng)?.then_some(())))
+            .await?;
         let rows: Vec<ColRow> = self
             .db
             .collections(eng.user_id)
@@ -413,6 +535,8 @@ impl Store for EtebaseStore {
 
     async fn collection(&self, user: &str, id: &str) -> StoreResult<Option<CollectionInfo>> {
         let eng = self.engine(user)?;
+        self.wait_initial(&eng, || Ok(self.listed(&eng)?.then_some(())))
+            .await?;
         let Some(row) = self
             .db
             .live_collection_by_dav_id(eng.user_id, id)

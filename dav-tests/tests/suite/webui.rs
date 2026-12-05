@@ -150,6 +150,12 @@ async fn add_account_via_ui() {
             .status,
         207
     );
+    // Adding the account logs you in (its password was just checked against the server).
+    legacy_bug("adding an account through the UI doesn't log in", async {
+        assert_eq!(page.url, "/.web/");
+        assert!(page.body.contains(&dav_password), "{}", page.body);
+    })
+    .await;
     // Log in and see the credentials.
     let page = login(&b, &username, &password).await;
     assert_eq!(page.status, 200);
@@ -171,6 +177,13 @@ async fn login_and_collection_list() {
     assert!(page.body.contains(&user.dav_password));
     let page = b.get(&format!("/.web/user/{}", user.username)).await;
     assert_eq!(page.status, 200);
+    legacy_bug(
+        "the collection list has no link back to the account page",
+        async {
+            assert!(page.body.contains("href=\"/.web/\""), "{}", page.body);
+        },
+    )
+    .await;
     for c in &user.collections {
         assert!(
             page.body.contains(c.name.as_deref().unwrap()),
@@ -518,4 +531,45 @@ async fn rejects_cross_origin_posts() {
         },
     )
     .await;
+}
+
+/// The account page can remove the logged-in account: its credentials go, its DAV password stops
+/// working, and you are logged out.
+#[tokio::test(flavor = "multi_thread")]
+async fn remove_own_account() {
+    let user = ui_user().await;
+    let b = Browser::new(&user.instance);
+    let page = login(&b, &user.username, &user.password).await;
+    assert_eq!(page.url, "/.web/");
+    legacy_bug("the account page has no remove-account button", async {
+        assert!(
+            page.body.contains("action=\"/.web/remove_user/\""),
+            "{}",
+            page.body
+        );
+    })
+    .await;
+    let token = csrf(&page.body);
+    {
+        let page = b
+            .post(
+                "/.web/remove_user/",
+                &[("csrf_token", &token), ("username", &user.username)],
+            )
+            .await;
+        assert_eq!(page.status, 200, "{}", page.body);
+        // Logged out.
+        let page = b.get("/.web/").await;
+        assert_ne!(page.url, "/.web/", "still logged in");
+        assert!(!page.body.contains(&user.dav_password));
+    }
+    // Gone from the instance, and its DAV password no longer works.
+    let (ok, out, _) = user.instance.manage_raw(&["list"]).await;
+    assert!(ok);
+    assert!(!out.contains(&user.username), "{out}");
+    let resp = user
+        .dav
+        .propfind_props(&user.home(), "0", &[(NS_DAV, "resourcetype")])
+        .await;
+    assert_eq!(resp.status, 401);
 }
