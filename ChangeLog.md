@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+* Move packaging to `pyproject.toml` (hatchling) and manage the project with uv (`uv.lock`)
+* Replace setup.py, requirements files, flake8 and mypy configs with uv, ruff and ty
+* The `etesync-dav` command is now a proper console-script entry point (`etesync_dav.cli:main`); `python -m etesync_dav` also works
+* Require Python >= 3.10, < 3.14
+
 ## Version 0.36.0
 * Fix compatibility with Radicale >= 3.5.1 and >= 3.5.9
 * Fix high CPU usage in the select() event loop

@@ -222,7 +222,7 @@ class Etebase:
             for chunk in batch(changed, CHUNK_PUSH):
                 chunk_items = list(map(lambda x: item_mgr.cache_load(x.eb_item), chunk))
                 item_mgr.batch(chunk_items, None, None)
-                for cache_item, item in zip(chunk, chunk_items):
+                for cache_item, item in zip(chunk, chunk_items, strict=True):
                     cache_item.eb_item = item_mgr.cache_save(item)
                     cache_item.dirty = False
                     cache_item.new = False
@@ -246,7 +246,7 @@ class Etebase:
                     ).get(),
                 )
             except models.CollectionEntity.DoesNotExist as e:
-                raise DoesNotExist(e)
+                raise DoesNotExist(e) from e
 
     def clear_user(self):
         with db.database_proxy:

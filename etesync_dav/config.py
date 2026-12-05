@@ -19,7 +19,7 @@ from appdirs import user_config_dir, user_data_dir
 LISTEN_ADDRESS = os.environ.get("ETESYNC_LISTEN_ADDRESS", "localhost")
 LISTEN_PORT = os.environ.get("ETESYNC_LISTEN_PORT", "37358")
 
-DEFAULT_HOSTS = "{}:{}".format(LISTEN_ADDRESS, LISTEN_PORT)
+DEFAULT_HOSTS = f"{LISTEN_ADDRESS}:{LISTEN_PORT}"
 
 SERVER_HOSTS = os.environ.get("ETESYNC_SERVER_HOSTS", DEFAULT_HOSTS)
 LEGACY_CONFIG_DIR = os.environ.get("ETESYNC_CONFIG_DIR", user_config_dir("etesync-dav", "etesync"))

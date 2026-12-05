@@ -143,7 +143,7 @@ def user_index(user):
                 collections[collection.TYPE] = collections.get(collection.TYPE, [])
                 collections[collection.TYPE].append({"name": collection.display_name, "uid": journal.uid})
 
-    return render_template("user_index.html", BASE_URL=urljoin(BASE_URL, "{}/".format(user)), collections=collections)
+    return render_template("user_index.html", BASE_URL=urljoin(BASE_URL, f"{user}/"), collections=collections)
 
 
 @app.route("/login/", methods=["GET", "POST"])

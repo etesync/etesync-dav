@@ -1,28 +1,97 @@
-[tool.black]
-line-length = 120
+[project]
+name = "etesync-dav"
+dynamic = ["version"]
+description = "A CalDAV and CardDAV frontend for EteSync"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [{ name = "Tom Hacohen", email = "tom@stosb.com" }]
+keywords = ["etesync", "encryption", "sync", "pim", "caldav", "carddav"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Office/Business :: Scheduling",
+]
+# Radicale <3.3 (required by the vendored radicale_main) does not import on Python 3.14.
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "appdirs>=1.4.3",
+    "etesync>=0.12.1",
+    "etebase>=0.32.0",
+    "msgpack>=1.0.0",
+    "Radicale>=3.0.3,<3.3.0",
+    "Flask>=2.3.0",
+    "Flask-WTF>=1.2.0,<2.0.0",
+    "requests[socks]>=2.21",
+    "pyobjc-framework-Cocoa>=7.0.0 ; sys_platform == 'darwin'",
+    "pyscrypt>=1.2.6 ; sys_platform == 'darwin'",
+]
+
+[project.urls]
+Homepage = "https://github.com/etesync/etesync-dav"
+Documentation = "https://github.com/etesync/etesync-dav/blob/master/README.md#installation"
+Changelog = "https://github.com/etesync/etesync-dav/blob/master/ChangeLog.md"
+Issues = "https://github.com/etesync/etesync-dav/issues"
+Source = "https://github.com/etesync/etesync-dav"
+
+[project.scripts]
+etesync-dav = "etesync_dav.cli:main"
+
+[dependency-groups]
+dev = ["ruff>=0.17", "ty>=1.1"]
+bundle = ["pyinstaller>=6"]
 
 [build-system]
-requires = ["setuptools>=42"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "etesync_dav/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = ["/etesync_dav", "/tests", "/ChangeLog.md", "/README.md", "/LICENSE"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["etesync_dav"]
+
+[tool.uv]
+default-groups = ["dev"]
 
 [tool.ruff]
 line-length = 120
-exclude = [
-    ".git",
-    ".git-rewrite",
-    ".mypy_cache",
-    ".pytype",
-    ".ruff_cache",
-    ".venv",
-    "build",
-    "dist",
-    "node_modules",
-    "migrations", # Alembic migrations
-]
+target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "N", "T20", "W"]
+select = ["E", "F", "I", "N", "T20", "W", "UP", "B"]
 ignore = ["E203", "E501", "E711", "E712", "E721", "N802", "N803", "N806", "N812", "N815", "N818", "T201"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
+
+[tool.ty.src]
+exclude = ["pyinstaller/hooks"]
+
+[tool.ty.terminal]
+error-on-warning = false
+
+[tool.ty.rules]
+# The code base is largely untyped and leans on dynamic libraries (peewee models,
+# radicale internals across several versions, PyInstaller's sys._MEIPASS), which
+# ty cannot see through. Report these as warnings so `ty check` still fails on
+# the things it can verify (undefined names, bad calls into typed code, ...).
+missing-attribute = "warn"
+missing-union-attribute = "warn"
+missing-module-member = "warn"
+missing-argument = "warn"
+invalid-argument-type = "warn"
+invalid-assignment = "warn"
+invalid-context-manager = "warn"
+incompatible-attribute-override = "warn"
+lost-keyword-for-regular-parameter = "warn"
+no-matching-overload = "warn"
+too-many-positional-arguments = "warn"

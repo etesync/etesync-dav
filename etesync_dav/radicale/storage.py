@@ -151,7 +151,7 @@ def IntToRgb(color):
     red = (color >> 16) & 0xFF
     alpha = (color >> 24) & 0xFF
 
-    return "#%02x%02x%02x%02x" % (red, green, blue, alpha or 0xFF)
+    return f"#{red:02x}{green:02x}{blue:02x}{alpha or 0xFF:02x}"
 
 
 class MetaMappingCalendar(MetaMapping):
@@ -294,7 +294,7 @@ class Collection(BaseCollection):
             return
 
         entry = None
-        for entry in self.journal.list():
+        for entry in self.journal.list():  # noqa: B007 - we want the last entry
             pass
 
         return entry.uid if entry is not None else self.journal.uid
@@ -396,7 +396,7 @@ class Collection(BaseCollection):
             if item.name == "VCARD" and not hasattr(item, "fn"):
                 item.add("fn").value = str(item.n)
         except Exception as e:
-            raise RuntimeError("Failed to parse item %r in %r" % (href, self.path)) from e
+            raise RuntimeError(f"Failed to parse item {href!r} in {self.path!r}") from e
         last_modified = ""
 
         return EteSyncItem(
@@ -501,7 +501,7 @@ class Storage(BaseStorage):
         self._etesync_user_lock = threading.RLock()
         super().__init__(configuration)
 
-    def discover(self, path, depth="0", child_context_manager=None, user_groups=set([])):
+    def discover(self, path, depth="0", child_context_manager=None, user_groups=frozenset()):
         """Discover a list of collections under the given ``path``.
 
         If ``depth`` is "0", only the actual object under ``path`` is

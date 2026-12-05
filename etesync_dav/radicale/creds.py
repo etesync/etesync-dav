@@ -30,7 +30,7 @@ class Credentials:
         if os.path.exists(self.filename):
             mtime = os.path.getmtime(self.filename)
             if mtime != self.last_mtime:
-                with open(self.filename, "r") as f:
+                with open(self.filename) as f:
                     self.content = json.load(f)
             self.last_mtime = mtime
 

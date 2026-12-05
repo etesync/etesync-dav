@@ -9,6 +9,7 @@ Session.vim
 /pyinstaller/build
 /pyinstaller/dist
 /pyinstaller/.venv
+/.ruff_cache
 
 /old
 

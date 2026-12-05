@@ -35,7 +35,7 @@ class Htpasswd:
 
     def load(self):
         if os.path.exists(self.filename):
-            with open(self.filename, "r") as f:
+            with open(self.filename) as f:
                 self.content = dict(map(lambda x: x.strip(), line.split(":", 1)) for line in f)
         else:
             self.content = {}
@@ -43,7 +43,7 @@ class Htpasswd:
     def save(self):
         with open(self.filename, "w") as f:
             for name, password in self.content.items():
-                print("{}:{}".format(name, password), file=f)
+                print(f"{name}:{password}", file=f)
 
     def get(self, username):
         return self.content.get(username, None)
@@ -55,8 +55,7 @@ class Htpasswd:
         self.content.pop(username, None)
 
     def list(self):
-        for item in self.content.keys():
-            yield item
+        yield from self.content.keys()
 
 
 class Manager:
@@ -244,5 +243,4 @@ class Manager:
         return self.htpasswd.get(username)
 
     def list(self):
-        for user in self.htpasswd.list():
-            yield user
+        yield from self.htpasswd.list()

@@ -63,7 +63,7 @@ class MyApplication(Application):
 
 
 def format_address(address):
-    return "[%s]:%d" % address[:2]
+    return "[{}]:{:d}".format(*address[:2])
 
 
 class ParallelHTTPServer(socketserver.ThreadingMixIn, wsgiref.simple_server.WSGIServer):
@@ -124,11 +124,12 @@ class ParallelHTTPSServer(ParallelHTTPServer):
             if name == "certificate_authority" and not filename:
                 continue
             try:
-                open(filename, "r").close()
+                open(filename).close()
             except OSError as e:
                 raise RuntimeError(
-                    "Invalid %s value for option %r in section %r in %s: %r "
-                    "(%s)" % (type_name, name, "server", source, filename, e)
+                    "Invalid {} value for option {!r} in section {!r} in {}: {!r} ({})".format(
+                        type_name, name, "server", source, filename, e
+                    )
                 ) from e
         context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         context.load_cert_chain(certfile=certfile, keyfile=keyfile)
@@ -141,10 +142,10 @@ class ParallelHTTPSServer(ParallelHTTPServer):
         try:
             try:
                 request.do_handshake()
-            except socket.timeout:
+            except TimeoutError:
                 raise
             except Exception as e:
-                raise RuntimeError("SSL handshake failed: %s" % e) from e
+                raise RuntimeError(f"SSL handshake failed: {e}") from e
         except Exception:
             try:
                 self.handle_error(request, client_address)
@@ -246,7 +247,7 @@ def serve(configuration, shutdown_socket):
                         e.errno == errno.EAFNOSUPPORT
                     ):
                         continue
-                    raise RuntimeError("Failed to start server %r: %s" % (format_address(address), e)) from e
+                    raise RuntimeError(f"Failed to start server {format_address(address)!r}: {e}") from e
                 servers[server.socket] = server
                 bind_ok = True
                 server.set_app(application)

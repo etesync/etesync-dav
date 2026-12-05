@@ -128,7 +128,7 @@ class EteSyncItem(Item):
     @property
     def etag(self):
         """Encoded as quoted-string (see RFC 2616)."""
-        return '"{}"'.format(self.etesync_item.etag)
+        return f'"{self.etesync_item.etag}"'
 
 
 class Collection(BaseCollection):
@@ -172,7 +172,7 @@ class Collection(BaseCollection):
         if self.is_fake:
             return
 
-        return '"{}"'.format(self.collection.stoken)
+        return f'"{self.collection.stoken}"'
 
     @property
     def tag(self) -> str:
@@ -271,7 +271,7 @@ class Collection(BaseCollection):
 
                     item.contents["version"][0].value = "3.0"
         except Exception as e:
-            raise RuntimeError("Failed to parse item %r in %r" % (href, self.path)) from e
+            raise RuntimeError(f"Failed to parse item {href!r} in {self.path!r}") from e
         last_modified = ""
 
         return EteSyncItem(

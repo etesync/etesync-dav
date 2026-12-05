@@ -8,7 +8,7 @@ FROM etesync/etesync-dav
 
 USER root
 
-RUN pip install PyInstaller
+RUN uv pip install --python /opt/venv/bin/python "pyinstaller>=6"
 
 USER etesync
 

@@ -187,27 +187,22 @@ To inspect the logs, run:
 
 You can either follow the Docker instructions above (get Docker [here](https://www.docker.com)), or alternatively install Python3 for windows from [here](https://www.python.org/downloads/windows).
 
-## Python virtual environment (Linux, BSD and Mac)
+## Python (Linux, BSD and Mac)
 
-Install virtual env (for **Python 3**) from your package manager, for example:
+The easiest way is to install it as a tool with [uv](https://docs.astral.sh/uv/):
 
-- Arch Linux: pacman -S python-virtualenv
-- Debian/Ubuntu: apt-get install python3-virtualenv
+    uv tool install etesync-dav
 
-The below commands will install etesync to a directory called `venv` in the local path. To install to a different location, just choose a different path in the commands below.
+Then run the etesync commands as explained in the [Configuration and running](#configuration-and-running) section:
 
-Set up the virtual env:
+    etesync-dav manage ...
+    etesync-dav ...
 
-    virtualenv -p python3 venv
-    source venv/bin/activate
-    pip install etesync-dav
+Alternatively, you can install it into a regular virtual environment with pip:
 
-Run the etesync commands as explained in the [Configuration and running](#configuration-and-running) section:
-
-    ./venv/bin/etesync-dav manage ...
+    python3 -m venv venv
+    ./venv/bin/pip install etesync-dav
     ./venv/bin/etesync-dav ...
-
-Please note that you'll have to run `source venv/bin/activate` every time you'd like to run the EteSync commands.
 
 # Advanced usage
 
@@ -287,6 +282,22 @@ for your platform. For example:
 4. `C:\Users\<User>\AppData\Local\etesync\etesync-dav` on Windows 7 and up (Most likely)
 
 See the [appdirs](https://pypi.python.org/pypi/appdirs) module docs for mor examples.
+
+# Development
+
+The project is managed with [uv](https://docs.astral.sh/uv/):
+
+    uv sync                       # create .venv with all dependencies
+    uv run etesync-dav            # run the server from the checkout
+    uv run ruff check .           # lint
+    uv run ruff format .          # format
+    uv run ty check               # type check
+    uv build                      # build sdist and wheel
+
+To build a standalone binary with PyInstaller:
+
+    uv sync --group bundle
+    cd pyinstaller && uv run ./bundle.sh
 
 # Credits
 

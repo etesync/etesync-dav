@@ -14,7 +14,7 @@
 
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from subprocess import check_call
 
 from cryptography import x509
@@ -69,7 +69,7 @@ def generate_cert(
 
     # prevent this cert form being used to sign other certs
     basic_contraints = x509.BasicConstraints(ca=False, path_length=None)
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     cert = (
         x509.CertificateBuilder()
         .subject_name(name)
@@ -111,7 +111,7 @@ def windows_trust_cert(cert_path: str = SSL_CERT_FILE):
             "powershell.exe",
             "Import-Certificate",
             "-FilePath",
-            '"{}"'.format(cert_path),
+            f'"{cert_path}"',
             "-CertStoreLocation",
             r"Cert:\CurrentUser\Root",
         ]

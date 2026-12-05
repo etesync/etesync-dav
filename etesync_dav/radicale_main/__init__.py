@@ -61,10 +61,10 @@ def run(passed_args=None):
             if option.startswith("_"):
                 continue
             kwargs = data.copy()
-            long_name = "--%s-%s" % (section, option.replace("_", "-"))
+            long_name = "--{}-{}".format(section, option.replace("_", "-"))
             args = list(kwargs.pop("aliases", []))
             args.append(long_name)
-            kwargs["dest"] = "%s_%s" % (section, option)
+            kwargs["dest"] = f"{section}_{option}"
             groups[group].append(kwargs["dest"])
             del kwargs["value"]
             with contextlib.suppress(KeyError):
@@ -74,21 +74,21 @@ def run(passed_args=None):
                 if int(version_major) >= 3 and int(version_minor) >= 1:  # Changed since 3.1.0
                     del kwargs["type"]
                     opposite_args = list(kwargs.pop("opposite_aliases", ()))
-                    opposite_args.append("--no%s" % long_name[1:])
+                    opposite_args.append(f"--no{long_name[1:]}")
                     group.add_argument(*args, nargs="?", const="True", **kwargs)
                     # Opposite argument
-                    kwargs["help"] = "do not %s (opposite of %s)" % (kwargs["help"], long_name)
+                    kwargs["help"] = "do not {} (opposite of {})".format(kwargs["help"], long_name)
                     group.add_argument(*opposite_args, action="store_const", const="False", **kwargs)
                 else:
                     del kwargs["type"]
                     kwargs["action"] = "store_const"
                     kwargs["const"] = "True"
                     opposite_args = list(kwargs.pop("opposite", []))
-                    opposite_args.append("--no%s" % long_name[1:])
+                    opposite_args.append(f"--no{long_name[1:]}")
                     group.add_argument(*args, **kwargs)
 
                     kwargs["const"] = "False"
-                    kwargs["help"] = "do not %s (opposite of %s)" % (kwargs["help"], long_name)
+                    kwargs["help"] = "do not {} (opposite of {})".format(kwargs["help"], long_name)
                     group.add_argument(*opposite_args, **kwargs)
             else:
                 del kwargs["type"]
