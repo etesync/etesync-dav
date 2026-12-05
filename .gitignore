@@ -1,21 +1,14 @@
 Session.vim
-/.venv
-/.coverage
-/etesync.db
+.*.swp
 
+/target
 /dist
 
-/pyinstaller/etesync-dav.spec
-/pyinstaller/build
-/pyinstaller/dist
-/pyinstaller/.venv
+# Leftovers from the Python implementation (still useful when checking out old revisions)
+/.venv
 /.ruff_cache
-
-/old
-
 __pycache__
 *.egg-info
-.*.swp
 
 # DAV test suite environments (dav-tests/scripts/setup-test-env.sh)
 /.test-env
