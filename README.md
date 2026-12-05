@@ -362,8 +362,8 @@ difference in behaviour has to be declared in the test with a reason.
 
 CI (`.github/workflows`): `ci.yml` (rustfmt, clippy, unit tests on Linux/macOS/Windows, MSRV, the
 Docker image), `dav-tests.yml` (the DAV suite against both implementations) and `release.yml` (on
-`v*` tags: binaries for Linux/Windows/macOS including `etesync-dav.app`, and PyPI wheels published
-with trusted publishing).
+`v*` tags: binaries for Linux/Windows/macOS including `etesync-dav.app`, PyPI wheels, the Docker
+Hub image and the GitHub release; tags like `v0.40.0-alpha.1` are published as pre-releases).
 
 # License
 
