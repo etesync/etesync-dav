@@ -180,6 +180,8 @@ impl Db {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
+        // Overwrite deleted content (a removed account's cache doesn't linger in free pages).
+        conn.pragma_update(None, "secure_delete", "ON")?;
         conn.execute_batch(SCHEMA)?;
         upgrade_schema(&conn)?;
         conn.execute(
@@ -234,11 +236,24 @@ impl Db {
         })
     }
 
+    /// Remove a user and their whole cache (collections and items cascade), and checkpoint the
+    /// WAL so no copy of it stays there either.
     pub fn delete_user(&self, username: &str) -> Result<()> {
         self.write(|tx| {
             tx.execute("DELETE FROM users WHERE username = ?1", [username])
                 .map(|_| ())
-        })
+        })?;
+        self.checkpoint();
+        Ok(())
+    }
+
+    /// Move the WAL into the database and truncate it (best effort: it doesn't complete while
+    /// another connection is reading).
+    pub fn checkpoint(&self) {
+        let conn = self.conn.lock().unwrap();
+        if let Err(e) = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(())) {
+            tracing::debug!("WAL checkpoint: {e}");
+        }
     }
 
     pub fn user_col_stoken(&self, user_id: i64) -> Result<Option<String>> {

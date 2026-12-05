@@ -625,3 +625,83 @@ async fn credential_files_not_world_readable() {
         }
     }
 }
+
+/// Removing an account leaves nothing of it behind: no file in the data directory still contains
+/// its username, DAV password or stored session (cache rows are overwritten, not just unlinked),
+/// and the stored session is logged out on the server (its auth token no longer works).
+#[tokio::test(flavor = "multi_thread")]
+async fn account_removal_leaves_no_trace() {
+    let env = env().await;
+    let user = env.new_user().await;
+    let cal = user.calendar();
+    put_ok(
+        &user,
+        &user.item_path(&cal, "secret.ics"),
+        &simple_event("secret-1", "Secret"),
+    )
+    .await;
+    user.wait_synced().await;
+    let data_dir = user.instance.data_dir.clone();
+    let creds = std::fs::read_to_string(data_dir.join("etesync_creds")).unwrap();
+    let session = creds
+        .split('"')
+        .skip_while(|s| *s != "storedSession")
+        .nth(2)
+        .expect("stored session in etesync_creds")
+        .to_owned();
+    user.instance
+        .manage(&["del", &user.username])
+        .await
+        .unwrap();
+
+    let mut leftovers = Vec::new();
+    let mut stack = vec![data_dir.clone()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let bytes = std::fs::read(&path).unwrap();
+            let contains =
+                |needle: &str| bytes.windows(needle.len()).any(|w| w == needle.as_bytes());
+            for (what, needle) in [
+                ("username", user.username.as_str()),
+                ("DAV password", user.dav_password.as_str()),
+                ("stored session", session.as_str()),
+            ] {
+                if contains(needle) {
+                    leftovers.push(format!("{} contains the {what}", path.display()));
+                }
+            }
+        }
+    }
+    legacy_bug(
+        "removed accounts' cache rows stay readable in the SQLite file (no secure_delete)",
+        async {
+            assert!(leftovers.is_empty(), "{leftovers:#?}");
+        },
+    )
+    .await;
+
+    let server = env.etebase_url.clone();
+    let still_valid = tokio::task::spawn_blocking(move || {
+        let client = etebase::Client::new("etesync-dav-tests", &server).unwrap();
+        let account = etebase::Account::restore(client, &session, None).unwrap();
+        account
+            .collection_manager()
+            .unwrap()
+            .list("etebase.vevent", None)
+            .is_ok()
+    })
+    .await
+    .unwrap();
+    legacy_bug(
+        "removing an account doesn't log its session out on the server",
+        async {
+            assert!(!still_valid, "the removed account's auth token still works");
+        },
+    )
+    .await;
+}

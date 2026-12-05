@@ -253,3 +253,40 @@ async fn upgrade_multiple_users() {
         .await;
     }
 }
+
+/// Removing an account after the upgrade also removes it from the Python version's cache
+/// (`etebase_data.db`), as the Python version's own account removal did.
+#[tokio::test(flavor = "multi_thread")]
+async fn upgrade_then_remove_cleans_the_python_cache() {
+    let Some(inst) = legacy_instance().await else {
+        return;
+    };
+    let user = inst.new_user().await;
+    put_ok(
+        &user,
+        &user.item_path(&user.calendar(), "py.ics"),
+        &simple_event("py-1", "From Python"),
+    )
+    .await;
+    inst.switch_to(Target::Rust).await;
+    user.wait_synced().await;
+    let data_dir = inst.data_dir.clone();
+    // Whether any file of the Python cache (the database, its WAL) contains the username.
+    let contains_user = || {
+        std::fs::read_dir(&data_dir).unwrap().flatten().any(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.starts_with("etebase_data.db")
+                && std::fs::read(e.path()).is_ok_and(|bytes| {
+                    bytes
+                        .windows(user.username.len())
+                        .any(|w| w == user.username.as_bytes())
+                })
+        })
+    };
+    assert!(
+        contains_user(),
+        "the Python cache should have the user before"
+    );
+    inst.manage(&["del", &user.username]).await.unwrap();
+    assert!(!contains_user(), "the Python cache still contains the user");
+}

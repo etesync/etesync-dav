@@ -81,6 +81,9 @@ issues. That said, it is a big step up from the Python version:
   leaked into 3.0 output.
 * Address books reported `supported-calendar-component-set`.
 * The web UI cached the user list, so accounts added from the command line needed a restart.
+* Removing an account logs its session out on the server (revoking the auth token) and overwrites
+  its cached data, also in an imported Python cache; before, the token stayed valid and deleted
+  cache rows stayed readable in the SQLite file.
 * The security fixes of 0.37.0 are kept and extended: owner-only data files, the web UI only
   removes the logged-in account, SameSite cookies, CSRF tokens plus an Origin check, a Host check,
   anti-framing headers.

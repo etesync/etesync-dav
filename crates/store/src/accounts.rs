@@ -296,17 +296,34 @@ impl Accounts {
         creds.save(&self.paths.creds)
     }
 
-    /// Remove an account (its DAV password, stored session and cached data). The data on the
-    /// etebase server is not touched.
+    /// Remove an account: log its session out on the server (revoking the auth token), and
+    /// delete its DAV password, stored session and cached data (also from an imported Python
+    /// cache). The data on the etebase server is not touched.
     pub fn delete(&self, username: &str) -> Result<()> {
         if !self.exists(username)? {
             bail!("User not found");
+        }
+        // Best effort: when the server is unreachable the token just expires there.
+        if let Ok(Some(stored)) = self.stored_session(username) {
+            let logout = etebase_client(&stored.server_url).and_then(|client| {
+                Account::restore(client, &stored.session, None)
+                    .and_then(|account| account.logout())
+                    .map_err(|e| anyhow!("{e}"))
+            });
+            if let Err(e) = logout {
+                tracing::warn!("couldn't log {username} out on the server: {e}");
+            }
         }
         if self.paths.cache_db.exists()
             && let Err(e) =
                 crate::db::Db::open(&self.paths.cache_db).and_then(|db| db.delete_user(username))
         {
             tracing::warn!("failed removing the cache of {username}: {e}");
+        }
+        if self.paths.legacy_cache_db.exists()
+            && let Err(e) = delete_legacy_cache(&self.paths.legacy_cache_db, username)
+        {
+            tracing::warn!("failed removing the Python cache of {username}: {e}");
         }
         self.remove_files_entry(username)
     }
@@ -362,6 +379,43 @@ fn create_default_collections(account: &Account) -> Result<()> {
             .map_err(|e| anyhow!("{e}"))?;
         col_mgr.upload(&col, None).map_err(|e| anyhow!("{e}"))?;
     }
+    Ok(())
+}
+
+/// Remove a user's rows from the Python version's cache (`etebase_data.db`), as its own account
+/// removal did.
+fn delete_legacy_cache(path: &std::path::Path, username: &str) -> Result<()> {
+    let conn = rusqlite::Connection::open(path)?;
+    conn.busy_timeout(std::time::Duration::from_secs(10))?;
+    conn.pragma_update(None, "secure_delete", "ON")?;
+    conn.execute_batch("BEGIN IMMEDIATE")?;
+    let result = (|| {
+        let users = "SELECT id FROM \"user\" WHERE username = ?1";
+        let cols = format!("SELECT id FROM collectionentity WHERE local_user_id IN ({users})");
+        let items = format!("SELECT id FROM itementity WHERE collection_id IN ({cols})");
+        conn.execute(
+            &format!("DELETE FROM hrefmapper WHERE content_id IN ({items})"),
+            [username],
+        )?;
+        conn.execute(
+            &format!("DELETE FROM itementity WHERE id IN ({items})"),
+            [username],
+        )?;
+        conn.execute(
+            &format!("DELETE FROM collectionentity WHERE id IN ({cols})"),
+            [username],
+        )?;
+        conn.execute("DELETE FROM \"user\" WHERE username = ?1", [username])?;
+        Ok::<_, rusqlite::Error>(())
+    })();
+    match result {
+        Ok(()) => conn.execute_batch("COMMIT")?,
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK");
+            return Err(e.into());
+        }
+    }
+    let _ = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()));
     Ok(())
 }
 
