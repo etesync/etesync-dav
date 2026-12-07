@@ -19,7 +19,9 @@ from .etesync_cache import etesync_for_user
 
 
 class Rights(rights.BaseRights):
-    def authorization(self, user, path):
+    def authorization(self, user, *args):
+        # Radicale >= 3.9 calls authorization(user, user_groups, path), older versions (user, path).
+        path = args[-1]
         if not user:
             return ""
 
