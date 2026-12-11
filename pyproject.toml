@@ -25,7 +25,7 @@ dependencies = [
     "etebase>=0.32.0",
     "msgpack>=1.0.0",
     # Used directly by the local cache; peewee 4 removed playhouse.sqlite_ext.SqliteExtDatabase.
-    "peewee>=3.13,<4",
+    "peewee>=3.13,<5",
     "Radicale>=3.0.3,<3.3.0",
     "Flask>=2.3.0",
     "Flask-WTF>=1.2.0,<2.0.0",
