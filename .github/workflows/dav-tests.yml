@@ -36,7 +36,10 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       - name: Install etesync-dav
-        run: uv sync --locked --no-dev
+        run: uv sync --locked --no-dev --group webui-tests
+
+      - name: Install Playwright's browser
+        run: uv run --no-sync playwright install --with-deps chromium
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -61,6 +64,14 @@ jobs:
           TMPDIR: ${{ runner.temp }}
         run: cargo test --locked
 
+      - name: Run the web UI tests
+        if: success() || failure()
+        env:
+          ETEBASE_TEST_URL: http://localhost:3735
+        run: >
+          uv run --no-sync pytest tests/webui
+          --tracing retain-on-failure --output "${{ runner.temp }}/playwright"
+
       - name: etebase server log
         if: failure()
         run: docker logs etebase
@@ -70,5 +81,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: dav-test-logs
-          path: ${{ runner.temp }}/etesync-dav-tests/
+          path: |
+            ${{ runner.temp }}/etesync-dav-tests/
+            ${{ runner.temp }}/playwright/
           if-no-files-found: ignore

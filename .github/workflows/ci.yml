@@ -32,7 +32,7 @@ jobs:
         run: uv lock --check
 
       - name: Install dependencies
-        run: uv sync --locked
+        run: uv sync --locked --group webui-tests
 
       - name: Ruff (lint)
         run: uv run ruff check --output-format=github .

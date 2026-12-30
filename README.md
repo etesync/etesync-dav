@@ -294,6 +294,14 @@ The project is managed with [uv](https://docs.astral.sh/uv/):
     uv run ty check               # type check
     uv build                      # build sdist and wheel
 
+Both test suites run against a real etebase server. Set one up once with
+`dav-tests/scripts/setup-test-env.sh`, or point them at a running one with
+`ETEBASE_TEST_URL` (e.g. `docker run -p 3735:3735 etesync/test-server`):
+
+    cd dav-tests && cargo test    # CalDAV/CardDAV suite, see dav-tests/README.md
+    uv run --group webui-tests playwright install chromium
+    uv run --group webui-tests pytest tests/webui    # web UI, in a real browser
+
 To build a standalone binary with PyInstaller:
 
     uv sync --group bundle

@@ -46,6 +46,7 @@ etesync-dav = "etesync_dav.cli:main"
 [dependency-groups]
 dev = ["ruff>=0.17", "ty>=1.1"]
 bundle = ["pyinstaller>=6"]
+webui-tests = ["pytest>=9.2.0", "pytest-playwright>=0.10.0"]
 
 [build-system]
 requires = ["hatchling>=1.27"]
