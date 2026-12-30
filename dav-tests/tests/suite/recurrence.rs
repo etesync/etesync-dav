@@ -558,48 +558,42 @@ async fn expand_with_exceptions() {
         "{data}"
     );
     assert!(!data.contains("BEGIN:VTIMEZONE"), "{data}");
-    known_bug(
-        "expand ignores overrides/EXDATE timing and keeps the master DTSTART on every instance",
-        async {
-            // Instances: 3rd, 4th, (5th excluded), 6th moved to 14:00 EDT, 7th.
-            let mut rids = prop_lines(&data, "RECURRENCE-ID");
-            rids.sort();
-            assert_eq!(
-                rids,
-                [
-                    "RECURRENCE-ID:20240603T130000Z",
-                    "RECURRENCE-ID:20240604T130000Z",
-                    "RECURRENCE-ID:20240606T130000Z",
-                    "RECURRENCE-ID:20240607T130000Z",
-                ],
-                "{data}"
-            );
-            let mut starts = prop_lines(&data, "DTSTART");
-            starts.sort();
-            assert_eq!(
-                starts,
-                [
-                    "DTSTART:20240603T130000Z",
-                    "DTSTART:20240604T130000Z",
-                    "DTSTART:20240606T180000Z",
-                    "DTSTART:20240607T130000Z"
-                ],
-                "{data}"
-            );
-            let summaries = prop_values(&data, "SUMMARY");
-            assert_eq!(
-                summaries.iter().filter(|s| *s == "Moved").count(),
-                1,
-                "{data}"
-            );
-            assert_eq!(
-                summaries.iter().filter(|s| *s == "Daily").count(),
-                3,
-                "{data}"
-            );
-        },
-    )
-    .await;
+    // Instances: 3rd, 4th, (5th excluded), 6th moved to 14:00 EDT, 7th.
+    let mut rids = prop_lines(&data, "RECURRENCE-ID");
+    rids.sort();
+    assert_eq!(
+        rids,
+        [
+            "RECURRENCE-ID:20240603T130000Z",
+            "RECURRENCE-ID:20240604T130000Z",
+            "RECURRENCE-ID:20240606T130000Z",
+            "RECURRENCE-ID:20240607T130000Z",
+        ],
+        "{data}"
+    );
+    let mut starts = prop_lines(&data, "DTSTART");
+    starts.sort();
+    assert_eq!(
+        starts,
+        [
+            "DTSTART:20240603T130000Z",
+            "DTSTART:20240604T130000Z",
+            "DTSTART:20240606T180000Z",
+            "DTSTART:20240607T130000Z"
+        ],
+        "{data}"
+    );
+    let summaries = prop_values(&data, "SUMMARY");
+    assert_eq!(
+        summaries.iter().filter(|s| *s == "Moved").count(),
+        1,
+        "{data}"
+    );
+    assert_eq!(
+        summaries.iter().filter(|s| *s == "Daily").count(),
+        3,
+        "{data}"
+    );
 }
 
 /// Adding an exception to an existing series over DAV (what clients do when you change one
@@ -743,25 +737,19 @@ async fn free_busy_recurring() {
 </C:free-busy-query>"#,
         )
         .await;
-    known_bug(
-        "free-busy-query unsupported (Radicale 3.2.0 answers with a bare 207 listing)",
-        async {
-            resp.expect_status(200);
-            let busy: Vec<String> = prop_lines(&resp.body, "FREEBUSY");
-            let all = busy.join("\n");
-            for day in ["01", "02", "04", "05"] {
-                assert!(
-                    all.contains(&format!("202401{day}T100000Z")),
-                    "instance on Jan {day} missing:\n{all}"
-                );
-            }
-            assert!(
-                !all.contains("20240103T100000Z"),
-                "excluded instance listed:\n{all}"
-            );
-        },
-    )
-    .await;
+    resp.expect_status(200);
+    let busy: Vec<String> = prop_lines(&resp.body, "FREEBUSY");
+    let all = busy.join("\n");
+    for day in ["01", "02", "04", "05"] {
+        assert!(
+            all.contains(&format!("202401{day}T100000Z")),
+            "instance on Jan {day} missing:\n{all}"
+        );
+    }
+    assert!(
+        !all.contains("20240103T100000Z"),
+        "excluded instance listed:\n{all}"
+    );
 }
 
 /// Recurring tasks: a weekly todo with DUE matches each week's due time.

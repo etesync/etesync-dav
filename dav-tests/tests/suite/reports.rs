@@ -138,46 +138,40 @@ async fn free_busy_report() {
         let name = format!("event{i}.ics");
         put_ok(&user, &user.item_path(&col, &name), &radicale(&name)).await;
     }
-    known_bug(
-        "free-busy-query unsupported (Radicale 3.2.0 answers with a bare 207 listing)",
-        async {
-            let resp = user
-                .dav
-                .report(
-                    &user.col_path(&col),
-                    "1",
-                    r#"<?xml version="1.0" encoding="utf-8" ?>
+    let resp = user
+        .dav
+        .report(
+            &user.col_path(&col),
+            "1",
+            r#"<?xml version="1.0" encoding="utf-8" ?>
 <C:free-busy-query xmlns:C="urn:ietf:params:xml:ns:caldav">
     <C:time-range start="20130901T140000Z" end="20130908T220000Z"/>
 </C:free-busy-query>"#,
-                )
-                .await;
-            resp.expect_status(200);
-            assert!(
-                resp.header("content-type")
-                    .unwrap_or_default()
-                    .starts_with("text/calendar")
-            );
-            assert_eq!(
-                resp.body.matches("BEGIN:VFREEBUSY").count(),
-                1,
-                "{}",
-                resp.body
-            );
-            let lines = fixtures::prop_lines(&resp.body, "FREEBUSY");
-            assert_eq!(
-                lines.iter().filter(|l| l.contains("FBTYPE=BUSY")).count(),
-                2,
-                "{lines:?}"
-            );
-            assert_eq!(
-                lines.iter().filter(|l| l.contains("FBTYPE=FREE")).count(),
-                1,
-                "{lines:?}"
-            );
-        },
-    )
-    .await;
+        )
+        .await;
+    resp.expect_status(200);
+    assert!(
+        resp.header("content-type")
+            .unwrap_or_default()
+            .starts_with("text/calendar")
+    );
+    assert_eq!(
+        resp.body.matches("BEGIN:VFREEBUSY").count(),
+        1,
+        "{}",
+        resp.body
+    );
+    let lines = fixtures::prop_lines(&resp.body, "FREEBUSY");
+    assert_eq!(
+        lines.iter().filter(|l| l.contains("FBTYPE=BUSY")).count(),
+        2,
+        "{lines:?}"
+    );
+    assert_eq!(
+        lines.iter().filter(|l| l.contains("FBTYPE=FREE")).count(),
+        1,
+        "{lines:?}"
+    );
 }
 
 fn expand_query(expand: bool) -> String {
@@ -249,16 +243,13 @@ async fn report_with_expand() {
     // RFC 4791 §9.6.5: each instance carries its own start. (Radicale's own test asserts the
     // master DTSTART on every instance, which is what it outputs.)
     let data = data.clone();
-    known_bug(EXPAND_DTSTART, async {
-        let mut starts = fixtures::prop_lines(&data, "DTSTART");
-        starts.sort();
-        assert_eq!(
-            starts,
-            ["DTSTART:20060103T170000Z", "DTSTART:20060104T170000Z"],
-            "{data}"
-        );
-    })
-    .await;
+    let mut starts = fixtures::prop_lines(&data, "DTSTART");
+    starts.sort();
+    assert_eq!(
+        starts,
+        ["DTSTART:20060103T170000Z", "DTSTART:20060104T170000Z"],
+        "{data}"
+    );
 }
 
 /// Radicale test_report_with_expand_property_all_day_event.

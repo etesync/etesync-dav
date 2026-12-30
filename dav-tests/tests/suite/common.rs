@@ -103,11 +103,6 @@ pub fn multiget_body(kind_path: &str, hrefs: &[&str]) -> String {
 /// `item.last_modified`, which the Python etesync-dav (0.37.0) sets to ""). Shared marker text.
 pub const GET_BUG: &str = "GET/HEAD of items crashes (500): Radicale 3.2 asserts last_modified, etesync-dav sets it to \"\"";
 
-/// Radicale's expand keeps the master's DTSTART/DTEND on every expanded instance instead of the
-/// instance's own times (RFC 4791 §9.6.5).
-pub const EXPAND_DTSTART: &str =
-    "expand keeps the master DTSTART on every instance instead of each instance's own start";
-
 /// Several users on one instance share one SQLite cache and global peewee state; their
 /// background syncs and requests intermittently fail with "database is locked" (500).
 pub const MULTI_USER_RACE: &str =

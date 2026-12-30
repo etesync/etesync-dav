@@ -1,7 +1,7 @@
 PROPFIND /<user>/<col:Work>/
 status: 207
 content-type: text/xml;charset=utf-8
-dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+dav: 1, 2, 3, addressbook, calendar-access, calendarserver-subscribed, extended-mkcol
 ---
 {DAV:}multistatus
   {DAV:}response
@@ -20,7 +20,7 @@ dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
 PROPFIND /<user>/<col:Chores>/
 status: 207
 content-type: text/xml;charset=utf-8
-dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+dav: 1, 2, 3, addressbook, calendar-access, calendarserver-subscribed, extended-mkcol
 ---
 {DAV:}multistatus
   {DAV:}response

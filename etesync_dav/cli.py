@@ -23,8 +23,9 @@ import webbrowser
 from threading import Thread
 
 import radicale
+from radicale.__main__ import run as run_radicale
 
-from etesync_dav import __version__, radicale_main
+from etesync_dav import __version__
 from etesync_dav.config import DATA_DIR, HTPASSWD_FILE, SERVER_HOSTS, SSL_CERT_FILE, SSL_KEY_FILE
 from etesync_dav.mac_helpers import has_ssl
 from etesync_dav.manage import Manager
@@ -156,7 +157,8 @@ def serve(argv: list[str]) -> None:
     if sys.platform == "darwin":
         Thread(target=_mac_event_loop, daemon=True).start()
 
-    radicale_main.run(radicale_args + argv)
+    sys.argv = [sys.argv[0], *radicale_args, *argv]
+    run_radicale()
 
 
 def main(argv: list[str] | None = None) -> None:

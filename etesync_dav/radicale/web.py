@@ -25,16 +25,16 @@ class Web(web.BaseWeb):
 
         def start_response(status, headers):
             ret_response.append(int(status.split()[0]))
-            ret_response.append(dict(headers))
+            ret_response.append(headers)
 
         if has_ssl():
             environ["wsgi.url_scheme"] = "https"
-        body = list(app(environ, start_response))[0]
-        ret_response.append(body)
-        return tuple(ret_response)
+        body = b"".join(app(environ, start_response))
+        status, headers = ret_response
+        return status, headers, body, None
 
-    def get(self, environ, base_prefix, path, user):
+    def get(self, environ, base_prefix, path, user, user_groups, request_info):
         return self._call(environ, base_prefix, path, user)
 
-    def post(self, environ, base_prefix, path, user):
+    def post(self, environ, base_prefix, path, user, user_groups, request_info):
         return self._call(environ, base_prefix, path, user)

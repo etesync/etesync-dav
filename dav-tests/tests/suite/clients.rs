@@ -191,7 +191,7 @@ async fn sync_collection_flow() {
     let caldav = CalDavClient::new(webdav(&user));
     let col = user.col_path(&user.calendar());
     known_bug(
-        "sync-collection is not implemented (sync token is always empty)",
+        "sync-collection has no incremental sync: any token but the current one forces a full resync",
         async {
             let initial = caldav
                 .request(SyncCollection::new(&col))

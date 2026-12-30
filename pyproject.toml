@@ -17,8 +17,7 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Topic :: Office/Business :: Scheduling",
 ]
-# Radicale <3.3 (required by the vendored radicale_main) does not import on Python 3.14.
-requires-python = ">=3.10,<3.14"
+requires-python = ">=3.10"
 dependencies = [
     "appdirs>=1.4.3",
     "etesync>=0.12.1",
@@ -26,7 +25,7 @@ dependencies = [
     "msgpack>=1.0.0",
     # Used directly by the local cache; peewee 4 removed playhouse.sqlite_ext.SqliteExtDatabase.
     "peewee>=3.13,<4",
-    "Radicale>=3.0.3,<3.3.0",
+    "Radicale>=3.9.4",
     "Flask>=2.3.0",
     "Flask-WTF>=1.2.0,<2.0.0",
     "requests[socks]>=2.21",

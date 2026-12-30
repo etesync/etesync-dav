@@ -304,19 +304,23 @@ class Collection(BaseCollection):
         """The tag of the collection."""
         return self.get_meta("tag") or ""
 
-    def sync(self, old_token=None):
+    def sync(self, old_token=""):
         """Get the current sync token and changed items for synchronization.
 
         ``old_token`` an old sync token which is used as the base of the
         delta update. If sync token is missing, all items are returned.
         ValueError is raised for invalid or old tokens.
         """
-        token_prefix = "http://radicale.org/ns/sync/"
-        token = None  # XXX "{}{}".format(token_prefix, self.etag.strip('"'))
-        if old_token is not None and old_token.startswith(token_prefix):
-            old_token = old_token[len(token_prefix) :]
+        if self.is_fake:
+            return "", ()
 
-        # FIXME: actually implement filtering by token
+        # We can't compute deltas, so any token other than the current one makes the client resync
+        # from scratch (Radicale answers it with a valid-sync-token error) rather than miss deletions.
+        token = "http://radicale.org/ns/sync/" + self.etag.strip('"')
+        if old_token and old_token != token:
+            raise ValueError(f"Can't sync from token {old_token!r}")
+        if old_token:
+            return token, ()
         return token, self._list()
 
     def _list(self):
@@ -404,13 +408,16 @@ class Collection(BaseCollection):
         )
 
     def upload(self, href, vobject_item):
-        """Upload a new or replace an existing item."""
+        """Upload a new or replace an existing item.
+
+        Returns the uploaded item and the item it replaced, if any.
+        """
         if self.is_fake:
-            return
+            return None, None
 
         content = vobject_item.serialize()
 
-        item = self._get(href)
+        old_item = item = self._get(href)
         if item is not None:
             etesync_item = item.etesync_item
             etesync_item.content = content
@@ -421,7 +428,7 @@ class Collection(BaseCollection):
             href_mapper = HrefMapper(content=etesync_item._cache_obj, href=href)
             href_mapper.save(force_insert=True)
 
-        return self._get(href)
+        return self._get(href), old_item
 
     def delete(self, href=None):
         """Delete an item.

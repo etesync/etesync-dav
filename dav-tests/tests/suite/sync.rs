@@ -7,7 +7,8 @@ use etesync_dav_tests::*;
 
 use crate::common::*;
 
-const NO_SYNC: &str = "sync-collection is not implemented (sync token is always empty)";
+const NO_SYNC: &str =
+    "sync-collection has no incremental sync: any token but the current one forces a full resync";
 
 /// Run a sync-collection report. Returns (new token, href → 200|404). `None` token = initial.
 /// A rejected token (403/409 valid-sync-token) returns `None`.
@@ -57,14 +58,11 @@ async fn sync_collection_no_change() {
     let col = user.calendar();
     let path = user.item_path(&col, "event.ics");
     put_ok(&user, &path, &radicale("event1.ics")).await;
-    known_bug(NO_SYNC, async {
-        let (token, entries) = sync(&user, &col, None).await.unwrap();
-        assert_eq!(entries, [(path.clone(), 200)]);
-        let (token2, entries) = sync(&user, &col, Some(&token)).await.unwrap();
-        assert_eq!(token, token2);
-        assert!(entries.is_empty(), "{entries:?}");
-    })
-    .await;
+    let (token, entries) = sync(&user, &col, None).await.unwrap();
+    assert_eq!(entries, [(path.clone(), 200)]);
+    let (token2, entries) = sync(&user, &col, Some(&token)).await.unwrap();
+    assert_eq!(token, token2);
+    assert!(entries.is_empty(), "{entries:?}");
 }
 
 /// Radicale test_report_sync_collection_add.
@@ -146,14 +144,11 @@ async fn sync_collection_invalid_token() {
     let env = env().await;
     let user = env.new_user().await;
     let col = user.calendar();
-    known_bug(NO_SYNC, async {
-        assert!(
-            sync(&user, &col, Some("http://radicale.org/ns/sync/INVALID"))
-                .await
-                .is_none()
-        );
-    })
-    .await;
+    assert!(
+        sync(&user, &col, Some("http://radicale.org/ns/sync/INVALID"))
+            .await
+            .is_none()
+    );
 }
 
 /// Changes made by other devices (directly on etebase) show up in sync-collection.
@@ -207,20 +202,17 @@ async fn propfind_sync_token_changes_and_matches_report() {
     let env = env().await;
     let user = env.new_user().await;
     let col = user.calendar();
-    known_bug(NO_SYNC, async {
-        let t1 = sync_token_prop(&user, &col).await.expect("sync-token");
-        let (report_token, _) = sync(&user, &col, None).await.unwrap();
-        assert_eq!(t1, report_token);
-        put_ok(
-            &user,
-            &user.item_path(&col, "event.ics"),
-            &radicale("event1.ics"),
-        )
-        .await;
-        let t2 = sync_token_prop(&user, &col).await.expect("sync-token");
-        assert_ne!(t1, t2);
-    })
+    let t1 = sync_token_prop(&user, &col).await.expect("sync-token");
+    let (report_token, _) = sync(&user, &col, None).await.unwrap();
+    assert_eq!(t1, report_token);
+    put_ok(
+        &user,
+        &user.item_path(&col, "event.ics"),
+        &radicale("event1.ics"),
+    )
     .await;
+    let t2 = sync_token_prop(&user, &col).await.expect("sync-token");
+    assert_ne!(t1, t2);
 }
 
 async fn ctag(user: &TestUser, col: &str) -> String {
