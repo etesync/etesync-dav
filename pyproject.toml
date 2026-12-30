@@ -24,7 +24,7 @@ dependencies = [
     "etebase>=0.33.0",
     "msgpack>=1.2.4",
     # peewee 4 removed playhouse.sqlite_ext.SqliteExtDatabase, which the etesync (legacy) library uses.
-    "peewee>=3.19,<4",
+    "peewee>=3.19,<5",
     "Radicale>=3.9.4",
     # Radicale only asks for vobject>=0.9.6.
     "vobject>=0.9.13",
