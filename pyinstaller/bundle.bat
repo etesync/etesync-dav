@@ -1,7 +1,6 @@
 pyinstaller ^
-    --hidden-import etesync_dav.radicale ^
-    --hidden-import radicale.auth.htpasswd ^
-    --hidden-import radicale.hook.none ^
+    --collect-submodules radicale ^
+    --collect-submodules etesync_dav ^
     --additional-hooks-dir .\hooks ^
     --onefile ^
     --windowed ^
