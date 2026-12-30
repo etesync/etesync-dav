@@ -8,11 +8,6 @@ use etesync_dav_tests::*;
 
 use crate::common::*;
 
-/// Radicale requires string property values, but etebase collection meta has an integer
-/// `mtime`, so every PROPPATCH on an app-created collection fails.
-const PROPPATCH_BUG: &str =
-    "PROPPATCH always fails (400): etebase meta has an int 'mtime', Radicale requires str values";
-
 const PROPS: &[(&str, &str)] = &[
     (NS_DAV, "displayname"),
     (NS_ICAL, "calendar-color"),
@@ -42,35 +37,32 @@ async fn proppatch_calendar_color() {
     let user = env.new_user().await;
     let col = user.calendar();
     let path = user.col_path(&col);
-    known_bug(PROPPATCH_BUG, async {
-        let ms = user
-            .dav
-            .proppatch(&path, &radicale("proppatch_set_calendar_color.xml"))
+    let ms = user
+        .dav
+        .proppatch(&path, &radicale("proppatch_set_calendar_color.xml"))
+        .await
+        .multistatus();
+    let r = ms.expect_response(&path);
+    assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
+    assert_eq!(
+        prop(&user, &col, NS_ICAL, "calendar-color")
             .await
-            .multistatus();
-        let r = ms.expect_response(&path);
-        assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
-        assert_eq!(
-            prop(&user, &col, NS_ICAL, "calendar-color")
-                .await
-                .0
-                .as_deref(),
-            Some("#BADA55")
-        );
+            .0
+            .as_deref(),
+        Some("#BADA55")
+    );
 
-        let ms = user
-            .dav
-            .proppatch(&path, &radicale("proppatch_remove_calendar_color.xml"))
-            .await
-            .multistatus();
-        assert_eq!(
-            ms.expect_response(&path)
-                .prop_status(NS_ICAL, "calendar-color"),
-            Some(200)
-        );
-        assert_eq!(prop(&user, &col, NS_ICAL, "calendar-color").await.1, 404);
-    })
-    .await;
+    let ms = user
+        .dav
+        .proppatch(&path, &radicale("proppatch_remove_calendar_color.xml"))
+        .await
+        .multistatus();
+    assert_eq!(
+        ms.expect_response(&path)
+            .prop_status(NS_ICAL, "calendar-color"),
+        Some(200)
+    );
+    assert_eq!(prop(&user, &col, NS_ICAL, "calendar-color").await.1, 404);
 }
 
 /// Radicale test_proppatch_multiple1 / multiple2: color + description together.
@@ -80,55 +72,52 @@ async fn proppatch_multiple() {
     let user = env.new_user().await;
     let col = user.calendar();
     let path = user.col_path(&col);
-    known_bug(PROPPATCH_BUG, async {
-        for (set, remove) in [
-            (
-                "proppatch_set_multiple1.xml",
-                "proppatch_remove_multiple1.xml",
-            ),
-            (
-                "proppatch_set_multiple2.xml",
-                "proppatch_remove_multiple2.xml",
-            ),
-        ] {
-            let ms = user
-                .dav
-                .proppatch(&path, &radicale(set))
+    for (set, remove) in [
+        (
+            "proppatch_set_multiple1.xml",
+            "proppatch_remove_multiple1.xml",
+        ),
+        (
+            "proppatch_set_multiple2.xml",
+            "proppatch_remove_multiple2.xml",
+        ),
+    ] {
+        let ms = user
+            .dav
+            .proppatch(&path, &radicale(set))
+            .await
+            .multistatus();
+        let r = ms.expect_response(&path);
+        assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
+        assert_eq!(r.prop_status(NS_CALDAV, "calendar-description"), Some(200));
+        assert_eq!(
+            prop(&user, &col, NS_ICAL, "calendar-color")
                 .await
-                .multistatus();
-            let r = ms.expect_response(&path);
-            assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
-            assert_eq!(r.prop_status(NS_CALDAV, "calendar-description"), Some(200));
-            assert_eq!(
-                prop(&user, &col, NS_ICAL, "calendar-color")
-                    .await
-                    .0
-                    .as_deref(),
-                Some("#BADA55")
-            );
-            assert_eq!(
-                prop(&user, &col, NS_CALDAV, "calendar-description")
-                    .await
-                    .0
-                    .as_deref(),
-                Some("test")
-            );
-            let ms = user
-                .dav
-                .proppatch(&path, &radicale(remove))
+                .0
+                .as_deref(),
+            Some("#BADA55")
+        );
+        assert_eq!(
+            prop(&user, &col, NS_CALDAV, "calendar-description")
                 .await
-                .multistatus();
-            let r = ms.expect_response(&path);
-            assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
-            assert_eq!(r.prop_status(NS_CALDAV, "calendar-description"), Some(200));
-            assert_eq!(prop(&user, &col, NS_ICAL, "calendar-color").await.1, 404);
-            assert_eq!(
-                prop(&user, &col, NS_CALDAV, "calendar-description").await.1,
-                404
-            );
-        }
-    })
-    .await;
+                .0
+                .as_deref(),
+            Some("test")
+        );
+        let ms = user
+            .dav
+            .proppatch(&path, &radicale(remove))
+            .await
+            .multistatus();
+        let r = ms.expect_response(&path);
+        assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
+        assert_eq!(r.prop_status(NS_CALDAV, "calendar-description"), Some(200));
+        assert_eq!(prop(&user, &col, NS_ICAL, "calendar-color").await.1, 404);
+        assert_eq!(
+            prop(&user, &col, NS_CALDAV, "calendar-description").await.1,
+            404
+        );
+    }
 }
 
 /// Radicale test_proppatch_set_and_remove.
@@ -138,29 +127,26 @@ async fn proppatch_set_and_remove() {
     let user = env.new_user().await;
     let col = user.calendar();
     let path = user.col_path(&col);
-    known_bug(PROPPATCH_BUG, async {
-        user.dav
-            .proppatch(&path, &radicale("proppatch_set_multiple1.xml"))
+    user.dav
+        .proppatch(&path, &radicale("proppatch_set_multiple1.xml"))
+        .await
+        .multistatus();
+    let ms = user
+        .dav
+        .proppatch(&path, &radicale("proppatch_set_and_remove.xml"))
+        .await
+        .multistatus();
+    let r = ms.expect_response(&path);
+    assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
+    assert_eq!(r.prop_status(NS_CALDAV, "calendar-description"), Some(200));
+    assert_eq!(prop(&user, &col, NS_ICAL, "calendar-color").await.1, 404);
+    assert_eq!(
+        prop(&user, &col, NS_CALDAV, "calendar-description")
             .await
-            .multistatus();
-        let ms = user
-            .dav
-            .proppatch(&path, &radicale("proppatch_set_and_remove.xml"))
-            .await
-            .multistatus();
-        let r = ms.expect_response(&path);
-        assert_eq!(r.prop_status(NS_ICAL, "calendar-color"), Some(200));
-        assert_eq!(r.prop_status(NS_CALDAV, "calendar-description"), Some(200));
-        assert_eq!(prop(&user, &col, NS_ICAL, "calendar-color").await.1, 404);
-        assert_eq!(
-            prop(&user, &col, NS_CALDAV, "calendar-description")
-                .await
-                .0
-                .as_deref(),
-            Some("test2")
-        );
-    })
-    .await;
+            .0
+            .as_deref(),
+        Some("test2")
+    );
 }
 
 fn proppatch_set(props: &str) -> String {
@@ -180,7 +166,6 @@ async fn proppatch_reaches_server() {
     let user = env.new_user().await;
     let col = user.calendar();
     let path = user.col_path(&col);
-    known_bug(PROPPATCH_BUG, async {
     let ms = user
         .dav
         .proppatch(
@@ -189,21 +174,36 @@ async fn proppatch_reaches_server() {
         )
         .await
         .multistatus();
-    assert_eq!(ms.expect_response(&path).prop_status(NS_DAV, "displayname"), Some(200));
-    assert_eq!(prop(&user, &col, NS_DAV, "displayname").await.0.as_deref(), Some("Renamed"));
-        let remote = eventually("rename on server", SYNC_TIMEOUT, || async {
-            let c = user.session.collection(&col).await.ok()?;
-            (c.name.as_deref() == Some("Renamed")).then_some(c)
-        })
-        .await;
-        assert_eq!(remote.description.as_deref(), Some("Desc"));
-        assert_eq!(remote.color.as_deref().map(str::to_ascii_lowercase).as_deref(), Some("#ff0000ff"));
-        // No stray non-etebase keys (like Radicale's "tag") written into the collection meta.
-        for key in ["tag", "D:displayname", "ICAL:calendar-color"] {
-            assert!(remote.raw_meta_get(key).is_none(), "unexpected meta key {key}: {:?}", remote.raw_meta);
-        }
+    assert_eq!(
+        ms.expect_response(&path).prop_status(NS_DAV, "displayname"),
+        Some(200)
+    );
+    assert_eq!(
+        prop(&user, &col, NS_DAV, "displayname").await.0.as_deref(),
+        Some("Renamed")
+    );
+    let remote = eventually("rename on server", SYNC_TIMEOUT, || async {
+        let c = user.session.collection(&col).await.ok()?;
+        (c.name.as_deref() == Some("Renamed")).then_some(c)
     })
     .await;
+    assert_eq!(remote.description.as_deref(), Some("Desc"));
+    assert_eq!(
+        remote
+            .color
+            .as_deref()
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("#ff0000ff")
+    );
+    // No stray non-etebase keys (like Radicale's "tag") written into the collection meta.
+    for key in ["tag", "D:displayname", "ICAL:calendar-color"] {
+        assert!(
+            remote.raw_meta_get(key).is_none(),
+            "unexpected meta key {key}: {:?}",
+            remote.raw_meta
+        );
+    }
 }
 
 /// Address book description maps to the etebase description.

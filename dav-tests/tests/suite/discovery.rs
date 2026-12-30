@@ -339,16 +339,10 @@ async fn propfind_nonexistent_property_is_404() {
 async fn propfind_allprop_empty_body() {
     let env = env().await;
     let user = env.new_user().await;
-    known_bug(
-        "allprop crashes (500): etebase meta keys like 'mtime' aren't DAV property names",
-        async {
-            let ms = user.dav.propfind(&user.home(), "1", "").await.multistatus();
-            let cal = ms.expect_response(&user.col_path(&user.calendar()));
-            assert!(cal.resourcetype_has(NS_CALDAV, "calendar"));
-            assert_eq!(cal.expect_prop(NS_DAV, "displayname").text, "My Calendar");
-        },
-    )
-    .await;
+    let ms = user.dav.propfind(&user.home(), "1", "").await.multistatus();
+    let cal = ms.expect_response(&user.col_path(&user.calendar()));
+    assert!(cal.resourcetype_has(NS_CALDAV, "calendar"));
+    assert_eq!(cal.expect_prop(NS_DAV, "displayname").text, "My Calendar");
 }
 
 /// Radicale test_propfind_allprop (explicit <allprop/> body): collection has a sync-token and
@@ -365,20 +359,18 @@ async fn propfind_allprop_explicit() {
     )
     .await;
     let allprop = fixtures::radicale("allprop.xml");
-    known_bug("allprop crashes (500) on etebase collections", async {
-        let ms = user
-            .dav
-            .propfind(&user.col_path(&col), "0", &allprop)
-            .await
-            .multistatus();
-        assert!(
-            !ms.expect_response(&user.col_path(&col))
-                .expect_prop(NS_DAV, "sync-token")
-                .text
-                .is_empty()
-        );
-    })
-    .await;
+    let ms = user
+        .dav
+        .propfind(&user.col_path(&col), "0", &allprop)
+        .await
+        .multistatus();
+    assert!(
+        !ms.expect_response(&user.col_path(&col))
+            .expect_prop(NS_DAV, "sync-token")
+            .text
+            .is_empty()
+    );
+
     let item = user.item_path(&col, "event.ics");
     let ms = user.dav.propfind(&item, "0", &allprop).await.multistatus();
     assert!(
@@ -398,20 +390,18 @@ async fn propfind_propname() {
     let item = user.item_path(&col, "event.ics");
     crate::common::put_ok(&user, &item, &fixtures::radicale("event1.ics")).await;
     let propname = fixtures::radicale("propname.xml");
-    known_bug("propname crashes (500) on etebase collections", async {
-        let ms = user
-            .dav
-            .propfind(&user.col_path(&col), "0", &propname)
-            .await
-            .multistatus();
-        let r = ms.expect_response(&user.col_path(&col));
-        let (prop, status) = r
-            .prop_with_status(NS_DAV, "sync-token")
-            .expect("sync-token listed");
-        assert_eq!(status, 200);
-        assert!(prop.text.is_empty(), "propname must not include values");
-    })
-    .await;
+    let ms = user
+        .dav
+        .propfind(&user.col_path(&col), "0", &propname)
+        .await
+        .multistatus();
+    let r = ms.expect_response(&user.col_path(&col));
+    let (prop, status) = r
+        .prop_with_status(NS_DAV, "sync-token")
+        .expect("sync-token listed");
+    assert_eq!(status, 200);
+    assert!(prop.text.is_empty(), "propname must not include values");
+
     let ms = user.dav.propfind(&item, "0", &propname).await.multistatus();
     let (prop, status) = ms
         .expect_response(&item)

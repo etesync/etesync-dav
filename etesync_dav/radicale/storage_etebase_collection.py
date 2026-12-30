@@ -44,6 +44,10 @@ class MetaMapping:
 
         return key, value
 
+    def etebase_keys(self):
+        """The etebase meta keys that map to DAV properties."""
+        return {value[0] for key, value in self._mappings.items() if ":" in key}
+
 
 class MetaMappingCalendar(MetaMapping):
     supported_calendar_component = "VEVENT"
@@ -148,19 +152,20 @@ class Collection(BaseCollection):
             col_type = self.collection.col_type
             if col_type == "etebase.vevent":
                 self.meta_mappings = MetaMappingCalendar()
-                self.set_meta({"tag": "VCALENDAR"})
+                self._tag = "VCALENDAR"
                 self.content_suffix = ".ics"
             elif col_type == "etebase.vtodo":
                 self.meta_mappings = MetaMappingTaskList()
-                self.set_meta({"tag": "VCALENDAR"})
+                self._tag = "VCALENDAR"
                 self.content_suffix = ".ics"
             elif col_type == "etebase.vcard":
                 self.meta_mappings = MetaMappingContacts()
-                self.set_meta({"tag": "VADDRESSBOOK"})
+                self._tag = "VADDRESSBOOK"
                 self.content_suffix = ".vcf"
 
         else:
             self.is_fake = True
+            self._tag = ""
 
         super().__init__()
 
@@ -179,7 +184,7 @@ class Collection(BaseCollection):
     @property
     def tag(self) -> str:
         """The tag of the collection."""
-        return self.get_meta("tag") or ""
+        return self._tag
 
     def sync(self, old_token=""):
         """Get the current sync token and changed items for synchronization.
@@ -336,11 +341,15 @@ class Collection(BaseCollection):
             return {}
 
         if key is None:
-            ret = {}
+            ret = {"tag": self._tag}
             meta = self.collection.meta
-            for key in meta.keys():
-                ret[key] = self.meta_mappings.map_get(meta, key)[1]
+            for meta_key in self.meta_mappings.etebase_keys():
+                value = meta.get(meta_key)
+                if isinstance(value, str) and value:
+                    ret[self.meta_mappings._mapping_get(meta_key)[0]] = value
             return ret
+        elif key == "tag":
+            return self._tag
         else:
             meta = self.collection.meta
             key, value = self.meta_mappings.map_get(meta, key)
@@ -355,15 +364,17 @@ class Collection(BaseCollection):
         if self.is_fake:
             return
 
+        # ``props`` is the complete set: DAV properties missing from it were removed. Properties
+        # without an etebase counterpart (and the tag, which comes from the collection type) aren't
+        # stored.
+        managed = self.meta_mappings.etebase_keys()
         props = {}
         for key, value in _props.items():
             key, value = self.meta_mappings.map_set(key, value)
-            props[key] = value
+            if key in managed and value:
+                props[key] = value
 
-        # Pop out tag which we don't want
-        # props.pop("tag", None)
-
-        self.collection.update_meta(props)
+        self.collection.set_dav_meta(props, managed)
 
     @property
     def last_modified(self):

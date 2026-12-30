@@ -148,12 +148,13 @@ class Etebase:
             changed = self._collection_list_dirty_get()
 
             for collection in changed:
-                col = col_mgr.cache_load(changed.eb_col)
+                col = col_mgr.cache_load(collection.eb_col)
 
                 if collection.deleted:
                     col.delete()
                 col_mgr.upload(col, None)
 
+                collection.eb_col = col_mgr.cache_save(col)
                 collection.dirty = False
                 collection.save()
 
@@ -284,13 +285,20 @@ class Collection:
     def meta(self):
         return self.col.meta
 
-    def update_meta(self, update_info):
-        if update_info is None:
-            raise RuntimeError("update_info can't be None.")
-        meta = self.meta
-        meta.update(update_info)
+    def set_dav_meta(self, values, managed_keys):
+        """Replace the meta keys in ``managed_keys`` with ``values``, keeping the rest."""
+        old_meta = self.meta
+        meta = {key: value for key, value in old_meta.items() if key not in managed_keys and key != "tag"}
+        meta.update(values)
+        # etebase requires a name
+        if "name" not in meta and "name" in old_meta:
+            meta["name"] = old_meta["name"]
+        if meta == old_meta:
+            return
+        meta["mtime"] = get_millis()
         self.col.meta = meta
         self.cache_col.eb_col = self.col_mgr.cache_save(self.col)
+        self.cache_col.dirty = True
         self.cache_col.save()
 
     # CRUD
