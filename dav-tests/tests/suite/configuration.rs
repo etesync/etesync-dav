@@ -360,12 +360,23 @@ async fn requests_work_while_server_unreachable() {
     }
     user.instance.set_env("NO_PROXY", Some(""));
     user.instance.restart().await;
-    known_bug("the first request after a failed background sync fails with 500 (the sync error is re-raised)", async {
-        let resp = user.dav.propfind_props(&user.col_path(&cal), "1", &[(NS_DAV, "getetag")]).await;
-        assert_eq!(resp.status, 207, "{}", resp.body);
-        let resp = user.dav.put(&user.item_path(&cal, "offline.ics"), &simple_event("while-offline", "Offline")).await;
-        assert!(resp.status == 201 || resp.status == 204, "{} {}", resp.status, resp.body);
-        assert_eq!(list_items(&user, &cal).await.len(), 2);
-    })
-    .await;
+    let resp = user
+        .dav
+        .propfind_props(&user.col_path(&cal), "1", &[(NS_DAV, "getetag")])
+        .await;
+    assert_eq!(resp.status, 207, "{}", resp.body);
+    let resp = user
+        .dav
+        .put(
+            &user.item_path(&cal, "offline.ics"),
+            &simple_event("while-offline", "Offline"),
+        )
+        .await;
+    assert!(
+        resp.status == 201 || resp.status == 204,
+        "{} {}",
+        resp.status,
+        resp.body
+    );
+    assert_eq!(list_items(&user, &cal).await.len(), 2);
 }
