@@ -99,11 +99,6 @@ pub fn multiget_body(kind_path: &str, hrefs: &[&str]) -> String {
     }
 }
 
-/// Several users on one instance share one SQLite cache and global peewee state; their
-/// background syncs and requests intermittently fail with "database is locked" (500).
-pub const MULTI_USER_RACE: &str =
-    "multiple users on one instance race on the shared SQLite cache (\"database is locked\")";
-
 /// Last path segment of an href (the resource name).
 pub fn name_of(href: &str) -> String {
     etesync_dav_tests::dav::normalize_href(href)

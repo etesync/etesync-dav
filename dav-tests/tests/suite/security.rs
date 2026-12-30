@@ -138,78 +138,75 @@ async fn cross_user_all_methods() {
     let report = calendar_query_etag(&[]);
     let mkcal = r#"<?xml version="1.0"?><C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop><D:displayname>evil</D:displayname></D:prop></D:set></C:mkcalendar>"#;
     let proppatch = r#"<?xml version="1.0"?><D:propertyupdate xmlns:D="DAV:"><D:set><D:prop><D:displayname>pwned</D:displayname></D:prop></D:set></D:propertyupdate>"#;
-    known_flaky(MULTI_USER_RACE, async {
-        let attempts: Vec<(&str, String, Option<&str>)> = vec![
-            ("GET", secret.clone(), None),
-            ("HEAD", secret.clone(), None),
-            ("PROPFIND", alice.home(), None),
-            ("PROPFIND", col.clone(), None),
-            ("PROPFIND", secret.clone(), None),
-            ("REPORT", col.clone(), Some(report.as_str())),
-            ("PUT", alice.item_path(&alice.calendar(), "evil.ics"), None),
-            ("PUT", secret.clone(), None),
-            ("DELETE", secret.clone(), None),
-            ("DELETE", col.clone(), None),
-            ("PROPPATCH", col.clone(), Some(proppatch)),
-            ("MKCALENDAR", format!("{}evil/", alice.home()), Some(mkcal)),
-            ("MKCOL", format!("{}evil2/", alice.home()), None),
-            ("MOVE", secret.clone(), None),
-            ("COPY", secret.clone(), None),
-        ];
-        for (method, path, body) in attempts {
-            let mut req = bob.dav.request(method, &path).header("Depth", "1");
-            if method == "PUT" {
-                req = req
-                    .header("Content-Type", "text/calendar")
-                    .body(&simple_event("evil", "evil"));
-            } else if let Some(b) = body {
-                req = req.header("Content-Type", "application/xml").body(b);
-            }
-            if method == "MOVE" || method == "COPY" {
-                req = req.header(
-                    "Destination",
-                    &format!(
-                        "{}{}",
-                        bob.instance.url,
-                        bob.item_path(&bob.calendar(), "stolen.ics")
-                    ),
-                );
-            }
-            let resp = req.send().await;
-            assert!(
-                (400..500).contains(&resp.status) && resp.status != 400
-                    || resp.status == 405
-                    || resp.status == 501,
-                "bob {method} {path}: {} (must be refused)\n{}",
-                resp.status,
-                resp.body
-            );
-            assert!(
-                !resp.body.contains("TOP SECRET"),
-                "bob {method} {path} leaked alice's data"
+    let attempts: Vec<(&str, String, Option<&str>)> = vec![
+        ("GET", secret.clone(), None),
+        ("HEAD", secret.clone(), None),
+        ("PROPFIND", alice.home(), None),
+        ("PROPFIND", col.clone(), None),
+        ("PROPFIND", secret.clone(), None),
+        ("REPORT", col.clone(), Some(report.as_str())),
+        ("PUT", alice.item_path(&alice.calendar(), "evil.ics"), None),
+        ("PUT", secret.clone(), None),
+        ("DELETE", secret.clone(), None),
+        ("DELETE", col.clone(), None),
+        ("PROPPATCH", col.clone(), Some(proppatch)),
+        ("MKCALENDAR", format!("{}evil/", alice.home()), Some(mkcal)),
+        ("MKCOL", format!("{}evil2/", alice.home()), None),
+        ("MOVE", secret.clone(), None),
+        ("COPY", secret.clone(), None),
+    ];
+    for (method, path, body) in attempts {
+        let mut req = bob.dav.request(method, &path).header("Depth", "1");
+        if method == "PUT" {
+            req = req
+                .header("Content-Type", "text/calendar")
+                .body(&simple_event("evil", "evil"));
+        } else if let Some(b) = body {
+            req = req.header("Content-Type", "application/xml").body(b);
+        }
+        if method == "MOVE" || method == "COPY" {
+            req = req.header(
+                "Destination",
+                &format!(
+                    "{}{}",
+                    bob.instance.url,
+                    bob.item_path(&bob.calendar(), "stolen.ics")
+                ),
             );
         }
-        // Alice's data is intact and unchanged.
-        let (_, body) = fetch(&alice, &secret).await;
-        assert!(body.contains("TOP SECRET alice"));
-        assert_eq!(list_items(&alice, &alice.calendar()).await.len(), 1);
-        let ms = alice
-            .dav
-            .propfind_props(
-                &alice.col_path(&alice.calendar()),
-                "0",
-                &[(NS_DAV, "displayname")],
-            )
-            .await
-            .multistatus();
-        assert_eq!(
-            ms.responses[0].expect_prop(NS_DAV, "displayname").text,
-            "My Calendar"
+        let resp = req.send().await;
+        assert!(
+            (400..500).contains(&resp.status) && resp.status != 400
+                || resp.status == 405
+                || resp.status == 501,
+            "bob {method} {path}: {} (must be refused)\n{}",
+            resp.status,
+            resp.body
         );
-        // Nothing was smuggled into bob's account either.
-        assert!(list_items(&bob, &bob.calendar()).await.is_empty());
-    })
-    .await;
+        assert!(
+            !resp.body.contains("TOP SECRET"),
+            "bob {method} {path} leaked alice's data"
+        );
+    }
+    // Alice's data is intact and unchanged.
+    let (_, body) = fetch(&alice, &secret).await;
+    assert!(body.contains("TOP SECRET alice"));
+    assert_eq!(list_items(&alice, &alice.calendar()).await.len(), 1);
+    let ms = alice
+        .dav
+        .propfind_props(
+            &alice.col_path(&alice.calendar()),
+            "0",
+            &[(NS_DAV, "displayname")],
+        )
+        .await
+        .multistatus();
+    assert_eq!(
+        ms.responses[0].expect_prop(NS_DAV, "displayname").text,
+        "My Calendar"
+    );
+    // Nothing was smuggled into bob's account either.
+    assert!(list_items(&bob, &bob.calendar()).await.is_empty());
 }
 
 /// Path tricks can't reach another user's data: dot segments, encoded dots and slashes, double
@@ -230,47 +227,44 @@ async fn path_traversal() {
         format!("/{b}/{col}/../../{a}/{col}/secret.ics"),
         format!("/./{a}/{col}/secret.ics"),
     ];
-    known_flaky(MULTI_USER_RACE, async {
-        for path in &paths {
-            for method in ["PROPFIND", "GET", "REPORT"] {
-                let mut req = bob.dav.request(method, path).header("Depth", "1");
-                if method != "GET" {
-                    let body = if method == "REPORT" {
-                        calendar_query_etag(&[])
-                    } else {
-                        etesync_dav_tests::dav::propfind_body(&[(NS_DAV, "getetag")])
-                    };
-                    req = req.header("Content-Type", "application/xml").body(&body);
-                }
-                let resp = req.send().await;
-                assert!(
-                    !resp.body.contains("TOP SECRET"),
-                    "{method} {path} leaked alice's data: {}",
-                    resp.status
-                );
-                assert!(
-                    !resp.body.contains("secret.ics"),
-                    "{method} {path} leaked alice's hrefs: {}",
-                    resp.status
-                );
+    for path in &paths {
+        for method in ["PROPFIND", "GET", "REPORT"] {
+            let mut req = bob.dav.request(method, path).header("Depth", "1");
+            if method != "GET" {
+                let body = if method == "REPORT" {
+                    calendar_query_etag(&[])
+                } else {
+                    etesync_dav_tests::dav::propfind_body(&[(NS_DAV, "getetag")])
+                };
+                req = req.header("Content-Type", "application/xml").body(&body);
             }
-            let resp = bob
-                .dav
-                .request("PUT", path)
-                .header("Content-Type", "text/calendar")
-                .body(&simple_event("trav", "trav"))
-                .send()
-                .await;
+            let resp = req.send().await;
             assert!(
-                resp.status >= 300,
-                "PUT via {path} succeeded ({})",
+                !resp.body.contains("TOP SECRET"),
+                "{method} {path} leaked alice's data: {}",
+                resp.status
+            );
+            assert!(
+                !resp.body.contains("secret.ics"),
+                "{method} {path} leaked alice's hrefs: {}",
                 resp.status
             );
         }
-        let _ = secret;
-        assert_eq!(list_items(&alice, &col).await.len(), 1);
-    })
-    .await;
+        let resp = bob
+            .dav
+            .request("PUT", path)
+            .header("Content-Type", "text/calendar")
+            .body(&simple_event("trav", "trav"))
+            .send()
+            .await;
+        assert!(
+            resp.status >= 300,
+            "PUT via {path} succeeded ({})",
+            resp.status
+        );
+    }
+    let _ = secret;
+    assert_eq!(list_items(&alice, &col).await.len(), 1);
 }
 
 /// A multiget on your own collection that lists another user's hrefs returns nothing of theirs.
@@ -279,34 +273,31 @@ async fn multiget_href_smuggling() {
     let (alice, bob, secret) = two_users().await;
     let bob_col = bob.col_path(&bob.calendar());
     let absolute = format!("{}{}", alice.instance.url, secret);
-    known_flaky(MULTI_USER_RACE, async {
-        for href in [secret.clone(), absolute.clone()] {
-            let resp = bob
-                .dav
-                .report(&bob_col, "1", &multiget_body(&href, &[&href]))
-                .await;
-            assert!(
-                !resp.body.contains("TOP SECRET"),
-                "multiget with {href} leaked alice's data:\n{}",
-                resp.body
-            );
-        }
-        // Same for sync-collection and calendar-query on a path pointing elsewhere.
+    for href in [secret.clone(), absolute.clone()] {
         let resp = bob
             .dav
-            .report(
-                &alice.col_path(&alice.calendar()),
-                "1",
-                &sync_collection_body(None),
-            )
+            .report(&bob_col, "1", &multiget_body(&href, &[&href]))
             .await;
         assert!(
-            !resp.body.contains("secret.ics"),
-            "sync-collection leaked: {}",
+            !resp.body.contains("TOP SECRET"),
+            "multiget with {href} leaked alice's data:\n{}",
             resp.body
         );
-    })
-    .await;
+    }
+    // Same for sync-collection and calendar-query on a path pointing elsewhere.
+    let resp = bob
+        .dav
+        .report(
+            &alice.col_path(&alice.calendar()),
+            "1",
+            &sync_collection_body(None),
+        )
+        .await;
+    assert!(
+        !resp.body.contains("secret.ics"),
+        "sync-collection leaked: {}",
+        resp.body
+    );
 }
 
 /// Unauthenticated requests reveal nothing (no user names, collections or data).

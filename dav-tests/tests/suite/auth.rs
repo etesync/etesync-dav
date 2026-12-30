@@ -83,56 +83,53 @@ async fn cannot_access_other_users_data() {
     let col = alice.calendar();
     let item = alice.item_path(&col, "secret.ics");
     put_ok(&alice, &item, &simple_event("secret", "Secret")).await;
-    known_flaky(MULTI_USER_RACE, async {
-        for path in [alice.home(), alice.col_path(&col), item.clone()] {
-            let resp = bob
-                .dav
-                .propfind_props(&path, "0", &[(NS_DAV, "resourcetype")])
-                .await;
-            assert!(
-                resp.status == 403 || resp.status == 404,
-                "PROPFIND {path} as bob: {}",
-                resp.status
-            );
-        }
-        let get = bob.dav.get(&item).await;
-        assert!(
-            get.status == 403 || get.status == 404 || get.status == 500,
-            "GET as bob: {}",
-            get.status
-        );
-        assert!(!get.body.contains("Secret"));
-        let put = bob
+    for path in [alice.home(), alice.col_path(&col), item.clone()] {
+        let resp = bob
             .dav
-            .put(
-                &alice.item_path(&col, "evil.ics"),
-                &simple_event("evil", "Evil"),
-            )
+            .propfind_props(&path, "0", &[(NS_DAV, "resourcetype")])
             .await;
         assert!(
-            put.status == 403 || put.status == 404,
-            "PUT as bob: {}",
-            put.status
+            resp.status == 403 || resp.status == 404,
+            "PROPFIND {path} as bob: {}",
+            resp.status
         );
-        let del = bob.dav.delete(&item).await;
-        assert!(
-            del.status == 403 || del.status == 404,
-            "DELETE as bob: {}",
-            del.status
-        );
-        // Still there for alice.
-        fetch(&alice, &item).await;
-        let report = bob
-            .dav
-            .report(&alice.col_path(&col), "1", &calendar_query_etag(&[]))
-            .await;
-        assert!(
-            report.status == 403 || report.status == 404,
-            "REPORT as bob: {}",
-            report.status
-        );
-    })
-    .await;
+    }
+    let get = bob.dav.get(&item).await;
+    assert!(
+        get.status == 403 || get.status == 404 || get.status == 500,
+        "GET as bob: {}",
+        get.status
+    );
+    assert!(!get.body.contains("Secret"));
+    let put = bob
+        .dav
+        .put(
+            &alice.item_path(&col, "evil.ics"),
+            &simple_event("evil", "Evil"),
+        )
+        .await;
+    assert!(
+        put.status == 403 || put.status == 404,
+        "PUT as bob: {}",
+        put.status
+    );
+    let del = bob.dav.delete(&item).await;
+    assert!(
+        del.status == 403 || del.status == 404,
+        "DELETE as bob: {}",
+        del.status
+    );
+    // Still there for alice.
+    fetch(&alice, &item).await;
+    let report = bob
+        .dav
+        .report(&alice.col_path(&col), "1", &calendar_query_etag(&[]))
+        .await;
+    assert!(
+        report.status == 403 || report.status == 404,
+        "REPORT as bob: {}",
+        report.status
+    );
 }
 
 /// Bob also can't address alice's collection under his own home.
