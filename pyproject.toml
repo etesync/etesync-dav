@@ -22,7 +22,7 @@ requires-python = ">=3.10,<3.14"
 dependencies = [
     "appdirs>=1.4.3",
     "etesync>=0.12.1",
-    "etebase>=0.32.0",
+    "etebase>=0.33.0",
     "msgpack>=1.0.0",
     # Used directly by the local cache; peewee 4 removed playhouse.sqlite_ext.SqliteExtDatabase.
     "peewee>=3.13,<4",

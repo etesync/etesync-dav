@@ -287,17 +287,17 @@ wheels = [
 
 [[package]]
 name = "etebase"
-version = "0.32.0"
+version = "0.33.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "msgpack" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ca/dc/c468a2db6251e6c916e2e99e8596a5fc5fadffd9ffbc4288d8eeada71fd1/etebase-0.32.0.tar.gz", hash = "sha256:2443e27da0d6098736b1f3bd0f8f5de6b3d71693431953c8f6610bb0ff676546", size = 24922, upload-time = "2026-11-02T20:05:30.992Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b2/23/98e5c2b6561098509f35d9ecd3991475d697fa9b257f7da11489a44b898b/etebase-0.33.0.tar.gz", hash = "sha256:67245d7f016b4437dcfe818caefc177e727080fcf30af9464cdfcc64474bd02c", size = 28145, upload-time = "2026-12-30T20:06:11.109Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bb/4a/5ebc2a57bd8261f89ffbc24d7c932b7a81c8aba63ddca6291f57ff03c4d9/etebase-0.32.0-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:3517a5ad71283516aae3c80f9e955b0abbae04f963524e84b1ef67e4dc5135ed", size = 1735883, upload-time = "2026-11-02T20:05:25.33Z" },
-    { url = "https://files.pythonhosted.org/packages/76/f5/d48081f1995f9b66348625447f905f5862b6a98bfa0de9eb7bf9c88ab775/etebase-0.32.0-cp39-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:cb7acaf92b4ef1544ea59089bd625fd4622ff9ea2de010e8666e8c095e5af9bd", size = 4349948, upload-time = "2026-11-02T20:05:27.104Z" },
-    { url = "https://files.pythonhosted.org/packages/e0/38/63b1b956f2f66e07cd4f00b5eb05eecb4cef0426121f2e01a82285ca0f7d/etebase-0.32.0-cp39-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:c29e84c5313e77547bab96fecc660b626a0c48888c256a53051c859a49b56338", size = 3862279, upload-time = "2026-11-02T20:05:28.782Z" },
-    { url = "https://files.pythonhosted.org/packages/d9/2a/2a8033f070b4803f9e1cb91714ebc43aff183f966e9852cfb3377938eca0/etebase-0.32.0-cp39-abi3-win_amd64.whl", hash = "sha256:41a01d1c8d3b4e3a0350ba5aacd08a01b1b17167bdcc5485b5435fc7618ea1cb", size = 1616613, upload-time = "2026-11-02T20:05:29.952Z" },
+    { url = "https://files.pythonhosted.org/packages/67/30/29fc6617c6a720f1ff7935b38f39b0243b2446be6018053cc13d9250f18b/etebase-0.33.0-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:66c96179d970c80abfbd101f562feec750f201a51d0c523682b1150212f1bb8d", size = 1774757, upload-time = "2026-12-30T20:06:04.272Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/02/c0476c538616fdb0154cf55928defe093308d75b7feb59f82c46fa21df0e/etebase-0.33.0-cp39-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:d309db9f330c8b47747f79db12d90ffc2c6146cbef97cca8e8ca70997bcb4932", size = 4675664, upload-time = "2026-12-30T20:06:06.271Z" },
+    { url = "https://files.pythonhosted.org/packages/03/e9/10139afd9a4e74d721a5e62e7f2bd35fd4040698fbce7dec0ff5654887e1/etebase-0.33.0-cp39-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:17b0e768a55cefc59da5590182aab98f781d8c40770d029c2f9b27f2d4502c08", size = 4161920, upload-time = "2026-12-30T20:06:07.849Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/1d/6c8ab9e994f64fb6402ec8f1a42377c99bfc1caf68ac7ede8359dc75b4fa/etebase-0.33.0-cp39-abi3-win_amd64.whl", hash = "sha256:b983ae51bc6f93b8e225943177f24e25f4e8827c8e5570e962799f86fa9b278f", size = 1674997, upload-time = "2026-12-30T20:06:09.598Z" },
 ]
 
 [[package]]
@@ -358,7 +358,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "appdirs", specifier = ">=1.4.3" },
-    { name = "etebase", specifier = ">=0.32.0" },
+    { name = "etebase", specifier = ">=0.33.0" },
     { name = "etesync", specifier = ">=0.12.1" },
     { name = "flask", specifier = ">=2.3.0" },
     { name = "flask-wtf", specifier = ">=1.2.0,<2.0.0" },
