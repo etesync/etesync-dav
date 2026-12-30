@@ -260,7 +260,7 @@ async fn report_with_expand_all_day() {
     let col = user.calendar();
     let path = user.item_path(&col, "event_full_day_rrule.ics");
     known_bug(
-        "all-day RRULE fixture fails to parse with the pinned vobject (PUT 500)",
+        "vobject rejects the all-day VTIMEZONE in Radicale's own fixture (PUT 400)",
         async {
             put_ok(&user, &path, &radicale("event_full_day_rrule.ics")).await;
 
