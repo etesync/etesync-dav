@@ -125,6 +125,11 @@ def serve(argv: list[str]) -> None:
         "etesync_dav.radicale.storage",
         "--rights-type",
         "etesync_dav.radicale.rights",
+        # Radicale's default of 8 is too few for clients syncing several collections at once: past
+        # it, connections wait in a small kernel queue and time out. Requests queue in the storage
+        # instead, which is cheap.
+        "--server-max-connections",
+        "64",
     ]
 
     if not os.getenv("ETESYNC_NO_WEBUI", None):
