@@ -230,6 +230,14 @@ class Manager:
         if not exists:
             raise RuntimeError("User not found")
 
+        stored_session = self.creds.get_etebase(username)
+        if stored_session is not None:
+            try:
+                client = Etebase.Client("etesync-dav", self.creds.get_server_url(username))
+                Etebase.Account.restore(client, stored_session, None).logout()
+            except Exception as e:
+                print("Failed logging out of the server (removing anyway):", e)
+
         try:
             with etesync_for_user(username) as (etesync, _):
                 if hasattr(etesync, "clear_user"):

@@ -690,11 +690,5 @@ async fn account_removal_leaves_no_trace() {
     })
     .await
     .unwrap();
-    known_bug(
-        "removing an account doesn't log its session out on the server",
-        async {
-            assert!(!still_valid, "the removed account's auth token still works");
-        },
-    )
-    .await;
+    assert!(!still_valid, "the removed account's auth token still works");
 }
