@@ -15,7 +15,7 @@
 import os
 import sys
 from functools import wraps
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import etesync as api
 from flask import Flask, abort, redirect, render_template, request, session, url_for
@@ -65,6 +65,15 @@ app.config["TRUSTED_HOSTS"] = LISTEN_ADDRESS
 app.secret_key = os.urandom(32)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 CSRFProtect(app)
+
+
+@app.before_request
+def check_origin():
+    # Only the host is compared: behind a TLS-terminating proxy the browser's origin is https while
+    # we see http.
+    origin = request.headers.get("Origin")
+    if request.method == "POST" and origin is not None and urlparse(origin).netloc != request.host:
+        abort(403)
 
 
 @app.after_request

@@ -521,16 +521,10 @@ async fn rejects_cross_origin_posts() {
         .await
         .unwrap();
     let text = resp.text().await.unwrap();
-    known_bug(
-        "no Origin check on web UI form posts (CSRF token only)",
-        async {
-            assert!(
-                !text.contains(&user.dav_password),
-                "cross-origin login accepted"
-            );
-        },
-    )
-    .await;
+    assert!(
+        !text.contains(&user.dav_password),
+        "cross-origin login accepted"
+    );
 }
 
 /// The account page can remove the logged-in account: its credentials go, its DAV password stops
