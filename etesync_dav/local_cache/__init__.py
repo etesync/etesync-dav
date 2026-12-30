@@ -73,6 +73,8 @@ class Etebase:
             pragmas={
                 "journal_mode": "wal",
                 "foreign_keys": 1,
+                # Removed accounts must not stay readable in the file.
+                "secure_delete": 1,
             },
         )
 
@@ -257,6 +259,8 @@ class Etebase:
                 col.delete_instance()
             self.user.delete_instance()
             self.user = None
+        # Without this the deleted rows would live on in the WAL file until the next checkpoint.
+        db.database_proxy.execute_sql("PRAGMA wal_checkpoint(TRUNCATE)")
 
 
 class Collection:

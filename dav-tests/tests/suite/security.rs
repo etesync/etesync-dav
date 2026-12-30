@@ -676,13 +676,7 @@ async fn account_removal_leaves_no_trace() {
             }
         }
     }
-    known_bug(
-        "removed accounts' cache rows stay readable in the SQLite file (no secure_delete)",
-        async {
-            assert!(leftovers.is_empty(), "{leftovers:#?}");
-        },
-    )
-    .await;
+    assert!(leftovers.is_empty(), "{leftovers:#?}");
 
     let server = env.etebase_url.clone();
     let still_valid = tokio::task::spawn_blocking(move || {
