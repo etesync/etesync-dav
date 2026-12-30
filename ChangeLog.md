@@ -1,5 +1,23 @@
 # Changelog
 
+## Version 0.38.0
+* Upgrade to Radicale 3.9.4 (now the minimum) and etebase 0.33.0; drop the vendored Radicale entry point
+* Support Python 3.14; the Docker image and the standalone binaries are built with it
+* Fix "database is locked" errors under concurrent requests and with several accounts on one instance
+* Accept up to 64 parallel connections (Radicale's default of 8 made parallel syncing clients time out)
+* Fix PROPPATCH, and PROPFIND allprop/propname on collections: renaming collections and changing their color or description now works and reaches the server
+* Fix requests failing with 500: GET/HEAD of items, a missing collection (now 404), PROPFIND / with depth 1, the same item name in two collections, re-creating a deleted item's UID, and deleting a collection
+* Serve requests from the local cache while the server is unreachable, instead of failing the first request after a failed sync
+* Keep the scheme of photo and logo URLs when converting vCards 4.0 to 3.0 (https://x became s://x)
+* Honour `REQUESTS_CA_BUNDLE` for self-signed servers (as documented). Turning certificate verification off was documented but never worked with EteSync 2.0 accounts, and is no longer documented
+* Web UI: accounts added with the CLI can log in without a restart, adding an account logs you in, there's a Remove Account button, and the collection list links back to the account page
+* Security: removing an account logs its session out on the server, and leaves none of its data readable in the cache database (secure_delete)
+* Security: the web UI rejects cross-origin form posts
+* Security: the TLS private key is created owner-only, instead of being tightened on the next start
+* Generated certificates are accepted by macOS and iOS (825 days validity, serverAuth extended key usage, random serial)
+* Upgrade the other dependencies to their latest versions (vobject 0.9.13, ...)
+* Add a CalDAV/CardDAV test suite and web UI (Playwright) tests that run against a real EteSync server in CI
+
 ## Version 0.37.0
 * Security: the web UI "remove account" action only removes the logged-in account. Previously any logged-in user could remove any other account on the same etesync-dav instance.
 * Security: credentials, stored sessions, the local cache database and the TLS private key are now created owner-only (0600), and existing files are tightened on startup. Previously they were created with the default umask (often world-readable; the default data directory itself was already 0700).
