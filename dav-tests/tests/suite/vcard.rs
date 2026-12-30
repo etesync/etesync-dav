@@ -80,17 +80,11 @@ async fn v4_photo_url_to_v3() {
         "{}",
         lines[0]
     );
-    known_bug(
-        "photo URL regex eats the 'http' prefix: https://x becomes s://x",
-        async {
-            assert!(
-                lines[0].ends_with(":https://example.com/jane.jpg"),
-                "{}",
-                lines[0]
-            );
-        },
-    )
-    .await;
+    assert!(
+        lines[0].ends_with(":https://example.com/jane.jpg"),
+        "{}",
+        lines[0]
+    );
 }
 
 /// Groups (KIND:group) are passed through untouched (3.0 has no equivalent).
