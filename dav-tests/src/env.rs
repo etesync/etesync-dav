@@ -315,6 +315,9 @@ impl DavInstance {
             // Pick up changes made directly on the etebase server immediately (etesync-dav waits
             // at least 30s between syncs otherwise).
             .env("ETESYNC_TEST_SYNC_MINIMUM", "0")
+            // native-tls (via reqwest) sets these in our own environment through openssl-probe.
+            .env_remove("SSL_CERT_FILE")
+            .env_remove("SSL_CERT_DIR")
             .env_remove("ETESYNC_DATABASE_FILE")
             .env_remove("ETEBASE_DATABASE_FILE")
             .env_remove("ETESYNC_SERVER_HOSTS");
