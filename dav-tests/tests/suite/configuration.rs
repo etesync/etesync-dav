@@ -226,11 +226,11 @@ async fn https_with_generated_certificate() {
             })
         });
     assert!(san_localhost, "subjectAltName must contain localhost");
-    known_bug("generated certificate is valid for 10 years and lacks the serverAuth EKU (rejected by macOS/iOS)", async {
-        assert!(days <= 825, "certificate valid for {days} days");
-        assert!(has_server_auth, "certificate lacks the serverAuth extended key usage");
-    })
-    .await;
+    assert!(days <= 825, "certificate valid for {days} days");
+    assert!(
+        has_server_auth,
+        "certificate lacks the serverAuth extended key usage"
+    );
 }
 
 /// A self-hosted etebase server with a self-signed certificate works when its certificate is

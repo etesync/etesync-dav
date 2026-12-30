@@ -21,13 +21,14 @@ from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import NameOID
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from etesync_dav.config import SSL_CERT_FILE, SSL_KEY_FILE
 
 KEY_CIPHER = "rsa"
 KEY_SIZE = 4096
-KEY_DAYS = 3650  # That's 10 years.
+# Apple's clients reject server certificates valid for longer.
+KEY_DAYS = 825
 
 ON_MAC = sys.platform == "darwin"
 ON_WINDOWS = sys.platform in ["win32", "cygwin"]
@@ -75,11 +76,12 @@ def generate_cert(
         .subject_name(name)
         .issuer_name(name)
         .public_key(key.public_key())
-        .serial_number(1000)
+        .serial_number(x509.random_serial_number())
         .not_valid_before(now)
         .not_valid_after(now + timedelta(days=key_days))
         .add_extension(basic_contraints, False)
         .add_extension(san, False)
+        .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), False)
         .sign(key, hashes.SHA256(), default_backend())
     )
     cert_pem = cert.public_bytes(encoding=serialization.Encoding.PEM)
