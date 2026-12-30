@@ -51,6 +51,7 @@ def generate_cert(
 ):
     if os.path.exists(key_path):
         print("Skipping key generation as already exists.")
+        os.chmod(key_path, 0o600)
         return
 
     hostname = "localhost"
@@ -91,7 +92,7 @@ def generate_cert(
         encryption_algorithm=serialization.NoEncryption(),
     )
 
-    with open(key_path, "wb") as f:
+    with open(os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
         f.write(key_pem)
     with open(cert_path, "wb") as f:
         f.write(cert_pem)
