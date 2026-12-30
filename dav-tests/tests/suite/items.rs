@@ -30,16 +30,13 @@ async fn add_event() {
             .await,
     );
     snap.check();
-    known_bug(GET_BUG, async {
-        let resp = get_ok(&user, &path).await;
-        assert_eq!(resp.etag(), Some(etag.as_str()));
-        assert_eq!(
-            resp.header("content-type"),
-            Some("text/calendar; charset=utf-8")
-        );
-        assert!(resp.body.contains("UID:event"));
-    })
-    .await;
+    let resp = get_ok(&user, &path).await;
+    assert_eq!(resp.etag(), Some(etag.as_str()));
+    assert_eq!(
+        resp.header("content-type"),
+        Some("text/calendar; charset=utf-8")
+    );
+    assert!(resp.body.contains("UID:event"));
 }
 
 /// Radicale test_add_todo (into the tasks collection, as clients do).
@@ -54,15 +51,12 @@ async fn add_todo() {
     assert!(body.contains("VTODO"));
     assert!(body.contains("Todo"));
     assert!(body.contains("UID:todo"));
-    known_bug(GET_BUG, async {
-        let resp = get_ok(&user, &path).await;
-        assert_eq!(
-            resp.header("content-type"),
-            Some("text/calendar; charset=utf-8")
-        );
-        assert!(resp.body.contains("UID:todo"));
-    })
-    .await;
+    let resp = get_ok(&user, &path).await;
+    assert_eq!(
+        resp.header("content-type"),
+        Some("text/calendar; charset=utf-8")
+    );
+    assert!(resp.body.contains("UID:todo"));
 }
 
 /// Radicale test_add_contact.
@@ -88,16 +82,13 @@ async fn add_contact() {
             .await,
     );
     snap.check();
-    known_bug(GET_BUG, async {
-        let resp = get_ok(&user, &path).await;
-        assert_eq!(resp.etag(), Some(etag.as_str()));
-        assert_eq!(
-            resp.header("content-type"),
-            Some("text/vcard; charset=utf-8")
-        );
-        assert!(resp.body.contains("UID:contact1"));
-    })
-    .await;
+    let resp = get_ok(&user, &path).await;
+    assert_eq!(resp.etag(), Some(etag.as_str()));
+    assert_eq!(
+        resp.header("content-type"),
+        Some("text/vcard; charset=utf-8")
+    );
+    assert!(resp.body.contains("UID:contact1"));
 }
 
 /// Radicale test_add_event_without_uid: rejected.
@@ -355,15 +346,12 @@ async fn head_item() {
     let user = env.new_user().await;
     let path = user.item_path(&user.calendar(), "event1.ics");
     put_ok(&user, &path, &radicale("event1.ics")).await;
-    known_bug(GET_BUG, async {
-        let get = get_ok(&user, &path).await;
-        let head = user.dav.head(&path).await;
-        head.expect_status(200);
-        assert!(head.body.is_empty());
-        assert_eq!(head.etag(), get.etag());
-        assert_eq!(head.header("content-type"), get.header("content-type"));
-    })
-    .await;
+    let get = get_ok(&user, &path).await;
+    let head = user.dav.head(&path).await;
+    head.expect_status(200);
+    assert!(head.body.is_empty());
+    assert_eq!(head.etag(), get.etag());
+    assert_eq!(head.header("content-type"), get.header("content-type"));
 }
 
 /// The ETag from PUT, GET, PROPFIND and REPORT all agree, and are stable across reads.
@@ -402,10 +390,7 @@ async fn etags_consistent() {
             .text,
         etag
     );
-    known_bug(GET_BUG, async {
-        assert_eq!(get_ok(&user, &path).await.etag(), Some(etag.as_str()));
-    })
-    .await;
+    assert_eq!(get_ok(&user, &path).await.etag(), Some(etag.as_str()));
 }
 
 /// ETags survive etesync-dav pushing the change to the server and pulling it back: a client that
@@ -766,16 +751,13 @@ async fn get_items() {
     for (path, body, _, _) in &cases {
         put_ok(&user, path, body).await;
     }
-    known_bug(GET_BUG, async {
-        for (path, _, ct, needle) in &cases {
-            let resp = get_ok(&user, path).await;
-            assert_eq!(resp.header("content-type"), Some(*ct));
-            assert!(resp.body.contains(needle));
-            let (etag, _) = fetch(&user, path).await;
-            assert_eq!(resp.etag(), Some(etag.as_str()));
-        }
-    })
-    .await;
+    for (path, _, ct, needle) in &cases {
+        let resp = get_ok(&user, path).await;
+        assert_eq!(resp.header("content-type"), Some(*ct));
+        assert!(resp.body.contains(needle));
+        let (etag, _) = fetch(&user, path).await;
+        assert_eq!(resp.etag(), Some(etag.as_str()));
+    }
 }
 
 /// Two collections of one user may contain resources with the same name (e.g. the same event

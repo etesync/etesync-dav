@@ -1,4 +1,6 @@
 import re
+import time
+from email.utils import formatdate
 
 import vobject
 from radicale import pathutils
@@ -276,7 +278,8 @@ class Collection(BaseCollection):
                     item.contents["version"][0].value = "3.0"
         except Exception as e:
             raise RuntimeError(f"Failed to parse item {href!r} in {self.path!r}") from e
-        last_modified = ""
+        mtime = etesync_item.meta.get("mtime")
+        last_modified = formatdate(mtime / 1000 if mtime else time.time(), usegmt=True)
 
         return EteSyncItem(
             collection=self, vobject_item=item, href=href, last_modified=last_modified, etesync_item=etesync_item

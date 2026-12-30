@@ -226,25 +226,28 @@ async fn v4_on_request_via_accept() {
     let env = env().await;
     let user = env.new_user().await;
     let path = remote_card(&user, "acc", &card4("acc", "")).await;
-    known_bug(GET_BUG, async {
-        let resp = user
-            .dav
-            .request("GET", &path)
-            .header("Accept", "text/vcard; version=4.0")
-            .send()
-            .await;
-        resp.expect_status(200);
-        assert_eq!(prop_values(&resp.body, "VERSION"), ["4.0"]);
-        let resp = user
-            .dav
-            .request("GET", &path)
-            .header("Accept", "text/vcard; version=3.0")
-            .send()
-            .await;
-        assert_eq!(prop_values(&resp.body, "VERSION"), ["3.0"]);
-        let resp = user.dav.get(&path).await;
-        assert_eq!(prop_values(&resp.body, "VERSION"), ["3.0"]);
-    })
+    known_bug(
+        "address-data version negotiation is ignored (always 3.0)",
+        async {
+            let resp = user
+                .dav
+                .request("GET", &path)
+                .header("Accept", "text/vcard; version=4.0")
+                .send()
+                .await;
+            resp.expect_status(200);
+            assert_eq!(prop_values(&resp.body, "VERSION"), ["4.0"]);
+            let resp = user
+                .dav
+                .request("GET", &path)
+                .header("Accept", "text/vcard; version=3.0")
+                .send()
+                .await;
+            assert_eq!(prop_values(&resp.body, "VERSION"), ["3.0"]);
+            let resp = user.dav.get(&path).await;
+            assert_eq!(prop_values(&resp.body, "VERSION"), ["3.0"]);
+        },
+    )
     .await;
 }
 

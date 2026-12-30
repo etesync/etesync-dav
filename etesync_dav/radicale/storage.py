@@ -19,6 +19,7 @@ import re
 import threading
 import time
 from contextlib import contextmanager
+from email.utils import formatdate
 
 import etesync as api
 import vobject
@@ -401,7 +402,7 @@ class Collection(BaseCollection):
                 item.add("fn").value = str(item.n)
         except Exception as e:
             raise RuntimeError(f"Failed to parse item {href!r} in {self.path!r}") from e
-        last_modified = ""
+        last_modified = formatdate(usegmt=True)
 
         return EteSyncItem(
             collection=self, vobject_item=item, href=href, last_modified=last_modified, etesync_item=etesync_item
