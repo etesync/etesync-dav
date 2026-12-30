@@ -112,7 +112,7 @@ async fn bad_credentials_rejected() {
         }
     }
     known_bug(
-        "a Basic header without ':' crashes the request (500) instead of 401",
+        "a malformed Basic header crashes the request (500) instead of 401 (in Radicale itself)",
         async {
             assert!(
                 server_errors.is_empty(),
@@ -566,9 +566,12 @@ async fn hostile_xml() {
         !(200..300).contains(&resp.status) || !resp.body.contains("lollollol"),
         "entity bomb was expanded"
     );
-    known_bug("an entity bomb is refused with 500 instead of 400", async {
-        assert!(resp.status < 500, "entity bomb: {}", resp.status);
-    })
+    known_bug(
+        "an entity bomb is refused with 500 instead of 400 (by Radicale itself)",
+        async {
+            assert!(resp.status < 500, "entity bomb: {}", resp.status);
+        },
+    )
     .await;
     // Server still healthy.
     assert_eq!(
