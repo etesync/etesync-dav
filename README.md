@@ -98,7 +98,7 @@ when you click on your username.
 TbSync includes address book support (Lightning does not), automatically discovers all your calendars/address books/tasks, and just works better in general than this solution for versions of Thunderbird older than 91. However, you *can* also do the following:
 
 1. Install a CardDAV add-on such as Cardbook if you want to sync your contacts
-2. Open http://localhost:37358 in a browser, log in with your username and account password (not encryption password), and click on the link to your DAV colection to see a list of all the calendars, tasks lists, and address books in that collection
+2. Open http://localhost:37358 in a browser, log in with your username and account password, and click on the link to your DAV colection to see a list of all the calendars, tasks lists, and address books in that collection
 3. For each item in the collection that you want to sync, copy the \[link] address and subscribe to that address in Thunderbird using `File > New Calendar > On the Network > CalDav` for calendars and tasks, or `New Address Book > Remote > CardDav` in Cardbook for address books
 
 ### Evolution / GNOME Contacts / GNOME Calendar
@@ -222,7 +222,7 @@ EteSync account or self-hosted server.*
 and then run the server:
 `./etesync-dav`
 
-**Note:** if you are using this with the legacy etesync server you should also pass `--legacy`
+**Note:** legacy EteSync (1.0) accounts are no longer supported (`--legacy` was removed). Please migrate your account to EteSync 2.0.
 
 ## Self-hosting
 

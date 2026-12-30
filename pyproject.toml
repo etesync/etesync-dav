@@ -20,19 +20,16 @@ classifiers = [
 requires-python = ">=3.10"
 dependencies = [
     "appdirs>=1.4.3",
-    "etesync>=0.12.1",
+    "cryptography>=51.0.1",
     "etebase>=0.33.0",
     "msgpack>=1.2.4",
-    # peewee 4 removed playhouse.sqlite_ext.SqliteExtDatabase, which the etesync (legacy) library uses.
-    "peewee>=3.19,<4",
+    "peewee>=4",
     "Radicale>=3.9.4",
     # Radicale only asks for vobject>=0.9.6.
     "vobject>=0.9.13",
     "Flask>=3.1.3",
     "Flask-WTF>=1.3.0,<2.0.0",
-    "requests[socks]>=2.34.2",
     "pyobjc-framework-Cocoa>=7.0.0 ; sys_platform == 'darwin'",
-    "pyscrypt>=1.2.6 ; sys_platform == 'darwin'",
 ]
 
 [project.urls]
@@ -48,7 +45,7 @@ etesync-dav = "etesync_dav.cli:main"
 [dependency-groups]
 dev = ["ruff>=0.17", "ty>=1.1"]
 bundle = ["pyinstaller>=6"]
-webui-tests = ["pytest>=9.2.0", "pytest-playwright>=0.10.0"]
+webui-tests = ["pytest>=9.2.0", "pytest-playwright>=0.10.0", "requests>=2.34.2"]
 
 [build-system]
 requires = ["hatchling>=1.27"]

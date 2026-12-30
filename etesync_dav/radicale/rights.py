@@ -12,7 +12,6 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-import etesync as api
 from radicale import pathutils, rights
 
 from ..local_cache import DoesNotExist
@@ -41,7 +40,7 @@ class Rights(rights.BaseRights):
             with etesync_for_user(user) as (etesync, _):
                 try:
                     journal = etesync.get(journal_uid)
-                except (api.exceptions.DoesNotExist, DoesNotExist):
+                except DoesNotExist:
                     # Our own home: let it be a 404, not a 403.
                     return "r"
 

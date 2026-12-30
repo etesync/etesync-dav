@@ -29,6 +29,7 @@ from etesync_dav import __version__
 from etesync_dav.config import DATA_DIR, HTPASSWD_FILE, SERVER_HOSTS, SSL_CERT_FILE, SSL_KEY_FILE
 from etesync_dav.mac_helpers import has_ssl
 from etesync_dav.manage import Manager
+from etesync_dav.radicale.etesync_cache import no_session_message
 
 logger = logging.getLogger("etesync-dav")
 
@@ -47,33 +48,26 @@ def manage(argv: list[str]) -> None:
         help="Either add to add a user, del to remove a user, get to show login creds, or list to list all users.",
     )
     parser.add_argument("username", nargs="?", help="The username used with EteSync")
-    parser.add_argument("--legacy", default=False, action="store_true", help="Use the legacy EteSync backend")
     parser.add_argument("--password", help="Your EteSync account password")
-    parser.add_argument(
-        "--login-password", help="The password to login to the EteSync server (only valid in legacy mode)"
-    )
-    parser.add_argument("--encryption-password", help="The encryption password (only valid in legacy mode)")
+    parser.add_argument("--legacy", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--login-password", help=argparse.SUPPRESS)
+    parser.add_argument("--encryption-password", help=argparse.SUPPRESS)
     args = parser.parse_args(args=argv)
+
+    if args.legacy or args.login_password or args.encryption_password:
+        raise RuntimeError(
+            "Legacy EteSync (1.0) accounts are no longer supported. "
+            "Please migrate your account to EteSync 2.0 (Etebase)."
+        )
 
     if args.command == "add":
         exists = manager.validate_username(args.username)
         if exists:
             raise RuntimeError("User already exists. Delete first if you'd like to override settings.")
 
-        if args.legacy:
-            login_password = args.login_password or getpass.getpass(prompt="Please enter the EteSync login password: ")
-            encryption_password = args.encryption_password or getpass.getpass(
-                prompt="Please enter your encryption password: "
-            )
+        password = args.password or getpass.getpass(prompt="Please enter the EteSync account password: ")
 
-            print_credentials(args.username, manager.add(args.username, login_password, encryption_password))
-        else:
-            if args.login_password or args.encryption_password:
-                raise RuntimeError("--encryption-password and --login-password are only valid in legacy mode!")
-
-            password = args.password or getpass.getpass(prompt="Please enter the EteSync account password: ")
-
-            print_credentials(args.username, manager.add_etebase(args.username, password))
+        print_credentials(args.username, manager.add(args.username, password))
 
     elif args.command == "del":
         print("Deleting user")
@@ -158,6 +152,11 @@ def serve(argv: list[str]) -> None:
             webbrowser.open(admin_interface)
         except Exception as e:
             logger.exception(e)
+
+    manager = Manager()
+    for user in manager.list():
+        if manager.creds.get_etebase(user) is None:
+            logger.warning(no_session_message(user))
 
     if sys.platform == "darwin":
         Thread(target=_mac_event_loop, daemon=True).start()
