@@ -237,20 +237,11 @@ EteSync-DAV should automatically use the system's proxy settings if set correctl
 
 ## Self Signed Certs
 
-If the etesync backend server is using self signed certs, the DAV bridge may refuse to connect. To solve this, run the following commands prior to starting the DAV bridge.
+If the etesync backend server is using self signed certs, the DAV bridge may refuse to connect. To solve this, point it at the certificate (or the CA that signed it) before starting the DAV bridge:
 
-`export REQUESTS_CA_BUNDLE=/path/to/your/certificate.pem`
+`export SSL_CERT_FILE=/path/to/your/certificate.pem`
 
-or
-
-`export SSL_CERT_FILE=/path/file.crt`
-
-Alternatively, if the security of certificate is not an issue (say the server is on a private network and not publicly accessible), you can ignore the certificate completely with the following commands prior to starting the DAV bridge.
-
-```bash
-export CURL_CA_BUNDLE='';
-export REQUESTS_CA_BUNDLE='';
-```
+(`REQUESTS_CA_BUNDLE` works too.) Turning certificate verification off isn't supported.
 
 ## Debugging
 

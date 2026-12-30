@@ -16,6 +16,11 @@ import os
 
 from appdirs import user_config_dir, user_data_dir
 
+# The etebase client doesn't use requests, so it only reads SSL_CERT_FILE; keep the requests variable
+# documented for self-signed servers working.
+if not os.environ.get("SSL_CERT_FILE") and os.environ.get("REQUESTS_CA_BUNDLE"):
+    os.environ["SSL_CERT_FILE"] = os.environ["REQUESTS_CA_BUNDLE"]
+
 LISTEN_ADDRESS = os.environ.get("ETESYNC_LISTEN_ADDRESS", "localhost")
 LISTEN_PORT = os.environ.get("ETESYNC_LISTEN_PORT", "37358")
 

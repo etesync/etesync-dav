@@ -234,8 +234,8 @@ async fn https_with_generated_certificate() {
 }
 
 /// A self-hosted etebase server with a self-signed certificate works when its certificate is
-/// given with `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE`, or with verification disabled
-/// (`REQUESTS_CA_BUNDLE=''`), and is refused otherwise.
+/// given with `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE`, and is refused otherwise (also when
+/// `REQUESTS_CA_BUNDLE` is empty, which used to mean "don't verify").
 #[tokio::test(flavor = "multi_thread")]
 async fn self_signed_etebase_server() {
     let env = env().await;
@@ -256,9 +256,9 @@ async fn self_signed_etebase_server() {
             true,
         ),
         (
-            "verification disabled",
+            "empty REQUESTS_CA_BUNDLE",
             Some(("REQUESTS_CA_BUNDLE", "")),
-            true,
+            false,
         ),
     ];
     let mut failures = Vec::new();
@@ -278,13 +278,7 @@ async fn self_signed_etebase_server() {
             ));
         }
     }
-    known_bug(
-        "REQUESTS_CA_BUNDLE / CURL_CA_BUNDLE (documented) aren't honoured by the etebase client",
-        async {
-            assert!(failures.is_empty(), "{}", failures.join("\n"));
-        },
-    )
-    .await;
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Requests to the etebase server go through `HTTP_PROXY`.
