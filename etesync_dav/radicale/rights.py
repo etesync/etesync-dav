@@ -15,6 +15,7 @@
 import etesync as api
 from radicale import pathutils, rights
 
+from ..local_cache import DoesNotExist
 from .etesync_cache import etesync_for_user
 
 
@@ -40,8 +41,9 @@ class Rights(rights.BaseRights):
             with etesync_for_user(user) as (etesync, _):
                 try:
                     journal = etesync.get(journal_uid)
-                except api.exceptions.DoesNotExist:
-                    return ""
+                except (api.exceptions.DoesNotExist, DoesNotExist):
+                    # Our own home: let it be a 404, not a 403.
+                    return "r"
 
             return "rw" if not journal.read_only else "r"
 

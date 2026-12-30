@@ -329,14 +329,8 @@ async fn recreate_after_delete() {
     let path = user.item_path(&user.calendar(), "event1.ics");
     put_ok(&user, &path, &radicale("event1.ics")).await;
     user.dav.delete(&path).await.expect_success();
-    known_bug(
-        "re-creating a deleted UID fails: the deleted cache row still holds the UID (500)",
-        async {
-            put_ok(&user, &path, &radicale("event1.ics")).await;
-            fetch(&user, &path).await;
-        },
-    )
-    .await;
+    put_ok(&user, &path, &radicale("event1.ics")).await;
+    fetch(&user, &path).await;
 }
 
 /// HEAD returns the headers of GET without a body.
@@ -779,12 +773,24 @@ async fn same_href_in_two_collections() {
         &simple_event("work-uid", "Work meeting"),
     )
     .await;
-    known_bug("href→item mapping is global, not per collection: the second PUT resolves to the first item (500)", async {
-        put_ok(&user, &user.item_path(&home, "meeting.ics"), &simple_event("home-uid", "Home meeting")).await;
-        assert!(fetch(&user, &user.item_path(&work, "meeting.ics")).await.1.contains("Work meeting"));
-        assert!(fetch(&user, &user.item_path(&home, "meeting.ics")).await.1.contains("Home meeting"));
-    })
+    put_ok(
+        &user,
+        &user.item_path(&home, "meeting.ics"),
+        &simple_event("home-uid", "Home meeting"),
+    )
     .await;
+    assert!(
+        fetch(&user, &user.item_path(&work, "meeting.ics"))
+            .await
+            .1
+            .contains("Work meeting")
+    );
+    assert!(
+        fetch(&user, &user.item_path(&home, "meeting.ics"))
+            .await
+            .1
+            .contains("Home meeting")
+    );
 }
 
 /// The same event (same UID) can live in two different calendars.

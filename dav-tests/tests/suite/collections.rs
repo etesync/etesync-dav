@@ -518,14 +518,12 @@ async fn mkcol_refusals() {
     let env = env().await;
     let user = env.new_user().await;
     let resp = user.dav.mkcol(&format!("{}plain/", user.home()), "").await;
-    known_bug("plain MKCOL raises NotImplementedError (500)", async {
-        assert!(
-            (400..500).contains(&resp.status),
-            "plain MKCOL: {}",
-            resp.status
-        );
-    })
-    .await;
+    assert!(
+        (400..500).contains(&resp.status),
+        "plain MKCOL: {}",
+        resp.status
+    );
+
     let resp = user
         .dav
         .mkcalendar(
@@ -571,32 +569,27 @@ async fn delete_collection() {
         &radicale("event1.ics"),
     )
     .await;
-    known_bug(
-        "DELETE of a collection crashes (local Collection has no delete())",
-        async {
-            let resp = user.dav.delete(&path).await;
-            assert!(
-                resp.status == 200 || resp.status == 204,
-                "DELETE collection: {}",
-                resp.status
-            );
-            let resp = user
-                .dav
-                .propfind_props(&path, "0", &[(NS_DAV, "resourcetype")])
-                .await;
-            assert_eq!(resp.status, 404);
-            eventually("collection deleted on server", SYNC_TIMEOUT, || async {
-                user.session
-                    .collection(&doomed)
-                    .await
-                    .ok()?
-                    .deleted
-                    .then_some(())
-            })
-            .await;
-        },
-    )
+    let resp = user.dav.delete(&path).await;
+    assert!(
+        resp.status == 200 || resp.status == 204,
+        "DELETE collection: {}",
+        resp.status
+    );
+    let resp = user
+        .dav
+        .propfind_props(&path, "0", &[(NS_DAV, "resourcetype")])
+        .await;
+    assert_eq!(resp.status, 404);
+    eventually("collection deleted on server", SYNC_TIMEOUT, || async {
+        user.session
+            .collection(&doomed)
+            .await
+            .ok()?
+            .deleted
+            .then_some(())
+    })
     .await;
+
     // The other collection is untouched.
     let keep = user.collection_named("Keep");
     user.dav

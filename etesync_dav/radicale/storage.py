@@ -31,7 +31,7 @@ from radicale.storage import (
     ComponentNotFoundError,
 )
 
-from ..local_cache import COL_TYPES, Etebase
+from ..local_cache import COL_TYPES, DoesNotExist, Etebase
 from .etesync_cache import etesync_for_user
 from .href_mapper import HrefMapper
 from .storage_etebase_collection import Collection as EtebaseCollection
@@ -551,7 +551,7 @@ class Storage(BaseStorage):
                 return
 
             collection = cls(self, path)
-        except api.exceptions.DoesNotExist:
+        except (api.exceptions.DoesNotExist, DoesNotExist):
             return
 
         yield collection
@@ -560,7 +560,7 @@ class Storage(BaseStorage):
             return
 
         if len(attributes) == 0:
-            yield cls(self, posixpath.join(path, cls.user))
+            yield cls(self, posixpath.join(path, self.user))
         elif len(attributes) == 1:
             if isinstance(self.etesync, Etebase):
                 for journal in self.etesync.list():

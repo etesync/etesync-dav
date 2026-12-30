@@ -10,7 +10,7 @@ from radicale.storage import (
     ComponentNotFoundError,
 )
 
-from ..local_cache.models import HrefMapper
+from ..local_cache.models import HrefMapper, ItemEntity
 
 
 class MetaMapping:
@@ -252,7 +252,12 @@ class Collection(BaseCollection):
             return
 
         try:
-            href_mapper = HrefMapper.get(HrefMapper.href == href)
+            href_mapper = (
+                HrefMapper.select(HrefMapper, ItemEntity)
+                .join(ItemEntity)
+                .where((HrefMapper.href == href) & (ItemEntity.collection == self.collection.cache_col))
+                .get()
+            )
             uid = href_mapper.content.uid
         except HrefMapper.DoesNotExist:
             return None
@@ -306,8 +311,8 @@ class Collection(BaseCollection):
         else:
             etesync_item = self.collection.create(vobject_item)
             etesync_item.save()
-            href_mapper = HrefMapper(content=etesync_item.cache_item, href=href)
-            href_mapper.save(force_insert=True)
+            # The cache row may be a deleted item's with the same UID, whose old href this replaces.
+            HrefMapper.insert(content=etesync_item.cache_item, href=href).on_conflict_replace().execute()
 
         return self._get(href), old_item
 

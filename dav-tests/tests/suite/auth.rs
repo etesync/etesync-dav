@@ -150,17 +150,12 @@ async fn cannot_access_other_users_collection_via_own_home() {
     )
     .await;
     let path = bob.col_path(&col);
-    known_bug(
-        "missing collection under own home raises (500) instead of 404",
-        async {
-            let resp = bob
-                .dav
-                .propfind_props(&path, "1", &[(NS_DAV, "getetag")])
-                .await;
-            assert_eq!(resp.status, 404, "{}", resp.body);
-        },
-    )
-    .await;
+    let resp = bob
+        .dav
+        .propfind_props(&path, "1", &[(NS_DAV, "getetag")])
+        .await;
+    assert_eq!(resp.status, 404, "{}", resp.body);
+
     let get = bob.dav.get(&bob.item_path(&col, "secret.ics")).await;
     assert!(!get.body.contains("Secret"));
 }

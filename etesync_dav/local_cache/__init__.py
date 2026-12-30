@@ -305,13 +305,27 @@ class Collection:
         self.cache_col.dirty = True
         self.cache_col.save()
 
+    def delete(self):
+        with db.database_proxy:
+            self.cache_col.deleted = True
+            self.cache_col.dirty = True
+            self.cache_col.save()
+
     # CRUD
     def create(self, vobject_item):
+        item_mgr = self.col_mgr.get_item_manager(self.col)
+        # Items are cached by UID, so a deleted item with the same UID gives up its row. Its
+        # deletion must reach the server first: pulling it later would overwrite the new item.
         with db.database_proxy:
-            item_mgr = self.col_mgr.get_item_manager(self.col)
+            cache_item = self.cache_col.items.where(models.ItemEntity.uid == vobject_item.uid).get_or_none()
+        if cache_item is not None and cache_item.dirty and not cache_item.new:
+            old_item = item_mgr.cache_load(cache_item.eb_item)
+            item_mgr.batch([old_item])
+        with db.database_proxy:
             item_meta = {"name": vobject_item.uid, "mtime": get_millis()}
             item = item_mgr.create(item_meta, vobject_item.serialize().encode())
-            cache_item = models.ItemEntity(collection=self.cache_col, uid=vobject_item.uid)
+            if cache_item is None:
+                cache_item = models.ItemEntity(collection=self.cache_col, uid=vobject_item.uid)
             cache_item.eb_item = item_mgr.cache_save(item)
             cache_item.deleted = item.deleted
             cache_item.new = True

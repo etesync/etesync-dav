@@ -173,22 +173,16 @@ async fn root_depth1_lists_only_own_principal() {
     let inst = env.instance().await;
     let user = inst.new_user().await;
     let _other = inst.new_user().await;
-    known_bug(
-        "PROPFIND / Depth:1 raises (500): Collection has no `user` attribute",
-        async {
-            let ms = user
-                .dav
-                .propfind_props("/", "1", &[(NS_DAV, "resourcetype")])
-                .await
-                .multistatus();
-            let mut hrefs = ms.hrefs();
-            hrefs.sort();
-            let mut expected = vec!["/".to_owned(), user.home().trim_end_matches('/').to_owned()];
-            expected.sort();
-            assert_eq!(hrefs, expected);
-        },
-    )
-    .await;
+    let ms = user
+        .dav
+        .propfind_props("/", "1", &[(NS_DAV, "resourcetype")])
+        .await
+        .multistatus();
+    let mut hrefs = ms.hrefs();
+    hrefs.sort();
+    let mut expected = vec!["/".to_owned(), user.home().trim_end_matches('/').to_owned()];
+    expected.sort();
+    assert_eq!(hrefs, expected);
 }
 
 /// Home with depth 1: the principal plus one collection per etebase collection, with the right
@@ -478,17 +472,12 @@ async fn missing_collection_and_item_are_404() {
     let env = env().await;
     let user = env.new_user().await;
     let missing_col = user.col_path("doesnotexistdoesnotexistdoesnotexist");
-    known_bug(
-        "PROPFIND on a missing collection: rights check raises (500)",
-        async {
-            let resp = user
-                .dav
-                .propfind_props(&missing_col, "0", &[(NS_DAV, "resourcetype")])
-                .await;
-            assert_eq!(resp.status, 404, "body: {}", resp.body);
-        },
-    )
-    .await;
+    let resp = user
+        .dav
+        .propfind_props(&missing_col, "0", &[(NS_DAV, "resourcetype")])
+        .await;
+    assert_eq!(resp.status, 404, "body: {}", resp.body);
+
     let missing_item = user.item_path(&user.calendar(), "nope.ics");
     user.dav.get(&missing_item).await.expect_status(404);
     let resp = user
