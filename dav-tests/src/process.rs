@@ -85,11 +85,12 @@ pub fn kill(pid: u32) {
 ///
 /// Ports are handed out from a per-process counter (starting at a pid-derived offset) instead of
 /// asking the OS for an ephemeral port: two servers started concurrently by this process can then
-/// never be given the same port in the window between "probe" and "server binds".
+/// never be given the same port in the window between "probe" and "server binds". The range stays
+/// below Linux's ephemeral ports (32768+), which outgoing connections take at random.
 pub fn free_port() -> u16 {
     use std::sync::atomic::{AtomicU32, Ordering};
     const BASE: u32 = 20_000;
-    const SPAN: u32 = 30_000;
+    const SPAN: u32 = 12_000;
     static NEXT: OnceLock<AtomicU32> = OnceLock::new();
     let next = NEXT.get_or_init(|| AtomicU32::new((std::process::id() * 97) % SPAN));
     loop {
@@ -117,15 +118,32 @@ pub fn wait_for_http(url: &str, expect_status: Option<u16>, timeout: Duration) -
     }
 }
 
-/// Wait until something listens on 127.0.0.1:`port` (works for HTTP and HTTPS servers).
-pub fn wait_for_port(port: u16, timeout: Duration) -> Result<()> {
+/// Wait until the etesync-dav whose log is `log` reports listening on `port`, looking only at
+/// what it wrote after byte `from`. A connection test alone can't tell whether *this* server
+/// bound the port.
+pub fn wait_for_listening(
+    log: &std::path::Path,
+    from: u64,
+    port: u16,
+    timeout: Duration,
+) -> Result<()> {
+    // Radicale has logged the address both with and without brackets.
+    let listening = [
+        format!("Listening on '127.0.0.1:{port}'"),
+        format!("Listening on '[127.0.0.1]:{port}'"),
+    ];
     let deadline = Instant::now() + timeout;
     loop {
-        if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+        let content = std::fs::read(log).unwrap_or_default();
+        let new = String::from_utf8_lossy(content.get(from as usize..).unwrap_or_default());
+        if listening.iter().any(|l| new.contains(l.as_str())) {
             return Ok(());
         }
+        if new.contains("No servers started") || new.contains("Address already in use") {
+            bail!("etesync-dav could not listen on port {port}");
+        }
         if Instant::now() > deadline {
-            bail!("timed out waiting for port {port}");
+            bail!("timed out waiting for etesync-dav to listen on port {port}");
         }
         std::thread::sleep(Duration::from_millis(50));
     }

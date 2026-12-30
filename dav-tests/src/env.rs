@@ -232,10 +232,25 @@ impl DavInstance {
             .create(true)
             .append(true)
             .open(&self.log)?;
+        // With ETESYNC_LOGFILE the server logs there instead of to stdout.
+        let server_log = self
+            .extra_env
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(k, _)| k == "ETESYNC_LOGFILE")
+            .map_or_else(|| self.log.clone(), |(_, v)| PathBuf::from(v));
+        let log_start = std::fs::metadata(&server_log).map_or(0, |m| m.len());
         cmd.stdout(log.try_clone()?).stderr(log);
         let pid = spawn_daemon(cmd)?;
         *self.pid.lock().unwrap() = Some(pid);
-        crate::process::wait_for_port(self.port, Duration::from_secs(30)).with_context(|| {
+        crate::process::wait_for_listening(
+            &server_log,
+            log_start,
+            self.port,
+            Duration::from_secs(30),
+        )
+        .with_context(|| {
             crate::process::kill(pid);
             format!(
                 "etesync-dav did not start; log:\n{}",
