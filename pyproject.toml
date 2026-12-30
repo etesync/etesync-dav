@@ -76,7 +76,7 @@ ignore = ["E203", "E501", "E711", "E712", "E721", "N802", "N803", "N806", "N812"
 combine-as-imports = true
 
 [tool.ty.src]
-exclude = ["pyinstaller/hooks"]
+exclude = ["pyinstaller/hooks", "dav-tests/harness"]
 
 [tool.ty.terminal]
 error-on-warning = false

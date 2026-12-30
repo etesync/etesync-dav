@@ -1,0 +1,74 @@
+name: DAV test suite
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dav-tests:
+    name: DAV test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # The harness settings enable SQLite WAL mode: the suite signs up many users in parallel.
+      - name: Start the etebase test server
+        run: |
+          docker run -d --name etebase -p 3735:3735 \
+            -v "$PWD/dav-tests/harness:/harness:ro" \
+            -e PYTHONPATH=/harness \
+            -e DJANGO_SETTINGS_MODULE=etebase_test_settings \
+            -e ETEBASE_TEST_DATA_DIR=/data \
+            etesync/test-server:latest
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Install etesync-dav
+        run: uv sync --locked --no-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: dav-tests
+
+      - name: Check formatting
+        working-directory: dav-tests
+        run: cargo fmt --check
+
+      - name: Clippy
+        working-directory: dav-tests
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Run the suite
+        working-directory: dav-tests
+        env:
+          ETEBASE_TEST_URL: http://localhost:3735
+          TMPDIR: ${{ runner.temp }}
+        run: cargo test --locked
+
+      - name: etebase server log
+        if: failure()
+        run: docker logs etebase
+
+      - name: Upload etesync-dav logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dav-test-logs
+          path: ${{ runner.temp }}/etesync-dav-tests/
+          if-no-files-found: ignore

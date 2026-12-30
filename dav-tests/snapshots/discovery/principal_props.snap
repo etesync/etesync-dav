@@ -1,0 +1,57 @@
+PROPFIND /<user>/
+status: 207
+content-type: text/xml;charset=utf-8
+dav: 1, 2, 3, addressbook, calendar-access, extended-mkcol
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}current-user-principal
+          {DAV:}href: /<user>/
+        {DAV:}current-user-privilege-set
+          {DAV:}privilege
+            {DAV:}all
+          {DAV:}privilege
+            {DAV:}read
+          {DAV:}privilege
+            {DAV:}write
+          {DAV:}privilege
+            {DAV:}write-content
+          {DAV:}privilege
+            {DAV:}write-properties
+        {DAV:}displayname
+        {DAV:}owner
+          {DAV:}href: /<user>/
+        {DAV:}principal-URL
+          {DAV:}href: /<user>/
+        {DAV:}resourcetype
+          {DAV:}collection
+          {DAV:}principal
+        {DAV:}supported-report-set
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}expand-property
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-property-search
+          {DAV:}supported-report
+            {DAV:}report
+              {DAV:}principal-search-property-set
+        {http://apple.com/ns/ical/}calendar-color
+        {urn:ietf:params:xml:ns:caldav}calendar-description
+        {urn:ietf:params:xml:ns:caldav}calendar-home-set
+          {DAV:}href: /<user>/
+        {urn:ietf:params:xml:ns:caldav}calendar-user-address-set
+          {DAV:}href: /<user>/
+        {urn:ietf:params:xml:ns:carddav}addressbook-description
+        {urn:ietf:params:xml:ns:carddav}addressbook-home-set
+          {DAV:}href: /<user>/
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}sync-token
+        {http://calendarserver.org/ns/}getctag
+        {urn:ietf:params:xml:ns:caldav}supported-calendar-component-set
+      {DAV:}status: HTTP/1.1 404 Not Found
+    {DAV:}href: /<user>/

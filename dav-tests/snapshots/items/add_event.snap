@@ -1,0 +1,47 @@
+REPORT /<user>/<col:My Calendar>/
+status: 207
+content-type: text/xml;charset=utf-8
+---
+{DAV:}multistatus
+  {DAV:}response
+    {DAV:}propstat
+      {DAV:}prop
+        {DAV:}getetag: <etag>
+        {urn:ietf:params:xml:ns:caldav}calendar-data: 
+          BEGIN:VCALENDAR
+            PRODID:<volatile>
+            VERSION:2.0
+            BEGIN:VEVENT
+              ATTENDEE;CN=Jane Doe;PARTSTAT=TENTATIVE;ROLE=REQ-PARTICIPANT:MAILTO:janedoe@example.com
+              ATTENDEE;CN=John Doe;DELEGATED-FROM="MAILTO:bob@host.com";PARTSTAT=ACCEPTED;ROLE=REQ-PARTICIPANT:MAILTO:johndoe@example.com
+              CATEGORIES:some_category1,another_category2
+              CREATED:<volatile>
+              DTEND;TZID=Europe/Paris:20130901T190000
+              DTSTAMP:<volatile>
+              DTSTART;TZID=Europe/Paris:20130901T180000
+              LAST-MODIFIED:<volatile>
+              ORGANIZER:mailto:unclesam@example.com
+              SUMMARY:Event
+              UID:event1
+            END:VEVENT
+            BEGIN:VTIMEZONE
+              TZID:Europe/Paris
+              X-LIC-LOCATION:Europe/Paris
+              BEGIN:DAYLIGHT
+                DTSTART:19700329T020000
+                RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3
+                TZNAME:CEST
+                TZOFFSETFROM:+0100
+                TZOFFSETTO:+0200
+              END:DAYLIGHT
+              BEGIN:STANDARD
+                DTSTART:19701025T030000
+                RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
+                TZNAME:CET
+                TZOFFSETFROM:+0200
+                TZOFFSETTO:+0100
+              END:STANDARD
+            END:VTIMEZONE
+          END:VCALENDAR
+      {DAV:}status: HTTP/1.1 200 OK
+    {DAV:}href: /<user>/<col:My Calendar>/event1.ics

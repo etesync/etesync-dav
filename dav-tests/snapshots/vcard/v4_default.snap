@@ -1,0 +1,8 @@
+[served]
+BEGIN:VCARD
+  EMAIL:jane@example.com
+  FN:Jane Doe
+  N:Doe;Jane;;;
+  UID:v4
+  VERSION:3.0
+END:VCARD

@@ -16,3 +16,5 @@ Session.vim
 __pycache__
 *.egg-info
 .*.swp
+
+/.test-env

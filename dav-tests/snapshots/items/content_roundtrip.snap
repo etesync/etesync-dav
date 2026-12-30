@@ -1,0 +1,43 @@
+[dav]
+BEGIN:VCALENDAR
+  PRODID:<volatile>
+  VERSION:2.0
+  BEGIN:VEVENT
+    CATEGORIES:a,b,c
+    DESCRIPTION:Line one\nLine two\, with comma
+    DTEND:20240102T110000Z
+    DTSTAMP:<volatile>
+    DTSTART:20240102T100000Z
+    LOCATION:Somewhere
+    SUMMARY:Ünïcödé summary — with dash
+    UID:roundtrip-1
+    X-CUSTOM-PROP;X-PARAM=yes:custom value
+    BEGIN:VALARM
+      ACTION:DISPLAY
+      DESCRIPTION:Reminder
+      TRIGGER:-PT15M
+    END:VALARM
+  END:VEVENT
+END:VCALENDAR
+
+[server]
+BEGIN:VCALENDAR
+  PRODID:<volatile>
+  VERSION:2.0
+  BEGIN:VEVENT
+    CATEGORIES:a,b,c
+    DESCRIPTION:Line one\nLine two\, with comma
+    DTEND:20240102T110000Z
+    DTSTAMP:<volatile>
+    DTSTART:20240102T100000Z
+    LOCATION:Somewhere
+    SUMMARY:Ünïcödé summary — with dash
+    UID:roundtrip-1
+    X-CUSTOM-PROP;X-PARAM=yes:custom value
+    BEGIN:VALARM
+      ACTION:DISPLAY
+      DESCRIPTION:Reminder
+      TRIGGER:-PT15M
+    END:VALARM
+  END:VEVENT
+END:VCALENDAR
