@@ -49,5 +49,11 @@
   <p>
   To see the available collections please view the <a style="min-width: 400px" href="{{ url_for('user_index', user=username) }}">collection list</a>.
   </p>
+  <form method="post" action="{{ url_for('remove_user') }}"
+        onsubmit="return confirm('Remove this account from EteSync DAV? Your data stays on the EteSync server.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+    <input type="hidden" name="username" value="{{ username }}"/>
+    <button class="btn btn-sm btn-outline-danger">Remove Account</button>
+  </form>
 </div>
 {% endblock content %}

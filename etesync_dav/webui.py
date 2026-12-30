@@ -68,6 +68,11 @@ CSRFProtect(app)
 
 
 @app.before_request
+def reload_accounts():
+    manager.reload()
+
+
+@app.before_request
 def check_origin():
     # Only the host is compared: behind a TLS-terminating proxy the browser's origin is https while
     # we see http.
@@ -249,6 +254,7 @@ def add_user():
             server_url = form.server_url.data
             server_url = ETESYNC_URL if server_url == "" else server_url
             manager.add_etebase(form.username.data, form.login_password.data, server_url)
+            login_user(form.username.data)
             return redirect(url_for("account_list"))
         except Exception as e:
             errors = str(e)
@@ -267,6 +273,7 @@ def add_user_legacy():
             server_url = form.server_url.data
             server_url = LEGACY_ETESYNC_URL if server_url == "" else server_url
             manager.add(form.username.data, form.login_password.data, form.encryption_password.data, server_url)
+            login_user(form.username.data)
             return redirect(url_for("account_list"))
         except api.exceptions.IntegrityException:
             errors = "Wrong encryption password (failed to decrypt data)"

@@ -151,11 +151,9 @@ async fn add_account_via_ui() {
         207
     );
     // Adding the account logs you in (its password was just checked against the server).
-    known_bug("adding an account through the UI doesn't log in", async {
-        assert_eq!(page.url, "/.web/");
-        assert!(page.body.contains(&dav_password), "{}", page.body);
-    })
-    .await;
+    assert_eq!(page.url, "/.web/");
+    assert!(page.body.contains(&dav_password), "{}", page.body);
+
     // Log in and see the credentials.
     let page = login(&b, &username, &password).await;
     assert_eq!(page.status, 200);
@@ -177,13 +175,8 @@ async fn login_and_collection_list() {
     assert!(page.body.contains(&user.dav_password));
     let page = b.get(&format!("/.web/user/{}", user.username)).await;
     assert_eq!(page.status, 200);
-    known_bug(
-        "the collection list has no link back to the account page",
-        async {
-            assert!(page.body.contains("href=\"/.web/\""), "{}", page.body);
-        },
-    )
-    .await;
+    assert!(page.body.contains("href=\"/.web/\""), "{}", page.body);
+
     for c in &user.collections {
         assert!(
             page.body.contains(c.name.as_deref().unwrap()),
@@ -264,15 +257,9 @@ async fn cli_added_user_visible_without_restart() {
     let b = Browser::new(&inst);
     b.get("/.web/").await;
     let user = inst.new_user().await;
-    known_bug(
-        "web UI caches the user list on first use; CLI-added users need a restart",
-        async {
-            let page = login(&b, &user.username, &user.password).await;
-            assert_eq!(page.url, "/.web/");
-            assert!(page.body.contains(&user.dav_password));
-        },
-    )
-    .await;
+    let page = login(&b, &user.username, &user.password).await;
+    assert_eq!(page.url, "/.web/");
+    assert!(page.body.contains(&user.dav_password));
 }
 
 /// Session cookies are HttpOnly and SameSite, and a tampered cookie is not a session.
@@ -535,14 +522,12 @@ async fn remove_own_account() {
     let b = Browser::new(&user.instance);
     let page = login(&b, &user.username, &user.password).await;
     assert_eq!(page.url, "/.web/");
-    known_bug("the account page has no remove-account button", async {
-        assert!(
-            page.body.contains("action=\"/.web/remove_user/\""),
-            "{}",
-            page.body
-        );
-    })
-    .await;
+    assert!(
+        page.body.contains("action=\"/.web/remove_user/\""),
+        "{}",
+        page.body
+    );
+
     let token = csrf(&page.body);
     {
         let page = b

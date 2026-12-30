@@ -45,7 +45,7 @@ def test_add_account(page: Page, dav, account_with_data):
     page.get_by_label("Username").fill(account.username)
     page.get_by_label("Account Password").fill(account.password)
     page.locator("#send_button").click()
-    page.wait_for_url(re.compile(r"/\.web/(login/)?$"))
+    expect(page.get_by_role("heading", name=f"Welcome {account.username}!")).to_be_visible()
     assert account.username in dav.manage("list").split()
 
 
@@ -56,6 +56,12 @@ def test_add_account_wrong_password(page: Page, dav, account):
     page.locator("#send_button").click()
     expect(page.locator(".alert-danger")).to_be_visible()
     assert account.username not in dav.manage("list").split()
+
+
+def test_account_added_from_the_cli_can_log_in(page: Page, dav, account):
+    page.goto(f"{dav.url}/.web/")
+    dav.add(account)
+    login(page, dav, account)
 
 
 def test_login_wrong_password(page: Page, dav, account):
@@ -196,3 +202,25 @@ def test_dav_works_with_the_shown_credentials(page: Page, context: BrowserContex
         return resp.status == 207 and all(name in resp.text() for name in ("Friends", "Work", "Chores"))
 
     wait_for(listed, message="the collections over DAV")
+
+
+def test_collection_list_links_back(page: Page, dav, account):
+    dav.add(account)
+    login(page, dav, account)
+    page.get_by_role("link", name="collection list").click()
+    page.get_by_role("link", name="Back to the account").click()
+    expect(page.get_by_role("heading", name=f"Welcome {account.username}!")).to_be_visible()
+
+
+def test_remove_account(page: Page, dav, account):
+    dav.add(account)
+    login(page, dav, account)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.get_by_role("button", name="Remove Account").click()
+    expect(page.get_by_role("heading", name=f"Welcome {account.username}!")).to_be_visible()
+    assert account.username in dav.manage("list").split()
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.get_by_role("button", name="Remove Account").click()
+    expect(page).to_have_url(re.compile(r"/\.web/add/$"))
+    assert account.username not in dav.manage("list").split()

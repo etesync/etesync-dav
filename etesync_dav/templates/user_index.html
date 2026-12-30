@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
+<p><a href="{{ url_for('account_list') }}">&larr; Back to the account</a></p>
 {% for collection_type, collection_list in collections.items() %}
 <h3>{{ collection_type }}</h3>
 <ul>

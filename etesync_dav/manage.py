@@ -93,6 +93,11 @@ class Manager:
         for filename in private_files:
             restrict_permissions(filename)
 
+    def reload(self):
+        """Pick up changes made by other processes, such as the CLI."""
+        self.htpasswd.load()
+        self.creds.load()
+
     def _generate_pasword(self):
         return "".join(
             [secrets.choice(string.ascii_uppercase + string.ascii_lowercase + string.digits) for i in range(16)]
